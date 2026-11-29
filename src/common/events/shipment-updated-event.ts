@@ -50,6 +50,10 @@ export interface ShipmentUpdated {
     printLink?: string;
     trackingLink?: string;
 
+    // UC-2890 (additive): etiket sorunu bayrakları — orders OrderCargo.labelIssue'yu koşul tabanlı türetir
+    labelFallback?: boolean;   // etiket verisi yedek (gerçek barkod değil) üretildi → takip no bekleniyor
+    labelError?: string;       // etiket kesildi ama dosya Moon'a ulaşmadı (ör. 'ALREADY_PRINTED')
+
     // Güncellenen kargo durumu
     deliveryStatus?: string;
 
