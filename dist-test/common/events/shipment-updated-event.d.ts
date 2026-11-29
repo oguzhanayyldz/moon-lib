@@ -43,6 +43,8 @@ export interface ShipmentUpdated {
     trackingNumber?: string;
     printLink?: string;
     trackingLink?: string;
+    labelFallback?: boolean;
+    labelError?: string;
     deliveryStatus?: string;
     sentDate?: Date;
     shippedDate?: Date;
