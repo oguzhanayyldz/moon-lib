@@ -51,6 +51,8 @@ export interface ShipmentSenderInfo {
     name?: string;
     address?: string;
     phone?: string;
+    /** UC-2879: gönderici e-postası (kargo alıcı e-postası boşken yedek kaynak); additive */
+    email?: string;
 }
 /**
  * JobConfig - Genel job yapılandırması

@@ -12,6 +12,7 @@ export enum ResourceName {
     Aras = "Aras",
     Yurtici = "Yurtici",
     HepsiJet = "HepsiJet",
+    Mng = "Mng",
     Ikas = "Ikas",
     IdeaSoft = "IdeaSoft",
     TSoft = "T-Soft",

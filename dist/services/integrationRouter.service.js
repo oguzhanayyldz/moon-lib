@@ -79,4 +79,5 @@ IntegrationRouter.PLATFORM_TYPE_MAP = {
     [resourceName_1.ResourceName.Aras]: integration_type_1.IntegrationType.Cargo,
     [resourceName_1.ResourceName.Yurtici]: integration_type_1.IntegrationType.Cargo,
     [resourceName_1.ResourceName.HepsiJet]: integration_type_1.IntegrationType.Cargo,
+    [resourceName_1.ResourceName.Mng]: integration_type_1.IntegrationType.Cargo,
 };

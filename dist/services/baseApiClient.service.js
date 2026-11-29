@@ -615,7 +615,8 @@ class BaseApiClient {
                 requestBody,
                 userId: this.config.userId || 'unknown',
                 integrationName: this.integrationName,
-                operationType: requestConfig.operationType // İşlem kategorisi
+                operationType: requestConfig.operationType, // İşlem kategorisi
+                metadata: requestConfig.logMetadata // UC-2875: istek bazlı işaret (yoksa undefined)
             });
         });
     }
