@@ -58,6 +58,8 @@ export interface RequestConfig extends AxiosRequestConfig {
     skipRetry?: boolean;
     logRequest?: boolean;
     operationType?: OperationType;
+    /** UC-2875: istek bazlı IntegrationLog metadata'sı (ör. { recipientEmailFallback: true }); logRequest'e iletilir */
+    logMetadata?: Record<string, any>;
     method?: string;
     url?: string;
     headers?: Record<string, any>;
