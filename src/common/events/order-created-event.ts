@@ -162,6 +162,12 @@ export interface OrderCreated {
     uniqueCode?: string | null;
     orderProducts?: OrderProductCretedEvent[];
     fields?: Record<string, any>;
+    /**
+     * UC-3162: sipariş "Tekrar Çek" ile silinip yeniden yaratıldı (isteğe bağlı, additive). invoice/shipment dışarı gitmiş
+     * (ERP/kargo) belgeyi yeni sipariş id'sine devreder ve bu siparişte otomatik fatura/gönderi otomasyonunu atlar.
+     * Alanı okumayan tüketici eski davranışla çalışır.
+     */
+    refetch?: boolean;
 }
 
 export interface OrderProductCretedEvent {

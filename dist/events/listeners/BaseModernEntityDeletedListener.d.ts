@@ -1,4 +1,4 @@
-import { RetryableListener, EntityDeletedEvent, Subjects } from '../..';
+import { RetryableListener, EntityDeletedEvent, EntityDeletedReason, Subjects } from '../..';
 import { Stan } from 'node-nats-streaming';
 import mongoose from 'mongoose';
 /**
@@ -218,6 +218,7 @@ export declare abstract class BaseModernEntityDeletedListener extends RetryableL
     protected abstract legacyFallback(entity: {
         entity: string;
         entityId: string;
+        reason?: EntityDeletedReason;
     }, userId: string, span?: any): Promise<void>;
 }
 export {};

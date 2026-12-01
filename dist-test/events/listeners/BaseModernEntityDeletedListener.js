@@ -82,7 +82,8 @@ class BaseModernEntityDeletedListener extends __1.RetryableListener {
                 try {
                     await this.processEntityDeletion({
                         entity: entity.entity,
-                        entityId: entity.id
+                        entityId: entity.id,
+                        reason: entity.reason
                     }, entity.userId || userId, span);
                     successfulDeletions++;
                 }
@@ -170,16 +171,10 @@ class BaseModernEntityDeletedListener extends __1.RetryableListener {
                     serviceName: strategy.serviceName,
                     ownership: strategy.ownership
                 });
-                const result = await entityDeletionRegistry_1.entityDeletionRegistry.execute({
-                    entityType: entity.entity,
-                    entityId: entity.entityId,
-                    userId,
-                    serviceName: this.serviceName,
-                    config: {
+                const result = await entityDeletionRegistry_1.entityDeletionRegistry.execute(Object.assign(Object.assign({ entityType: entity.entity, entityId: entity.entityId, userId }, (entity.reason ? { reason: entity.reason } : {})), { serviceName: this.serviceName, config: {
                         useTransactions: this.shouldUseTransactions(),
                         enableDetailedLogging: true
-                    }
-                });
+                    } }));
                 if (result.success) {
                     span === null || span === void 0 ? void 0 : span.setTag('strategy.used', true);
                     span === null || span === void 0 ? void 0 : span.setTag('strategy.name', strategy.constructor.name);
