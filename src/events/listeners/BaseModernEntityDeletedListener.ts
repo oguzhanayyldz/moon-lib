@@ -118,7 +118,8 @@ export abstract class BaseModernEntityDeletedListener extends RetryableListener<
         try {
           await this.processEntityDeletion({
             entity: entity.entity,
-            entityId: entity.id
+            entityId: entity.id,
+            reason: entity.reason
           }, entity.userId || userId, span);
           successfulDeletions++;
         } catch (error) {
@@ -187,7 +188,7 @@ export abstract class BaseModernEntityDeletedListener extends RetryableListener<
    * Process individual entity deletion with strategy pattern and fallback
    */
   private async processEntityDeletion(
-    entity: { entity: string; entityId: string }, 
+    entity: { entity: string; entityId: string; reason?: string }, 
     userId: string,
     parentSpan?: any
   ): Promise<void> {
@@ -224,6 +225,8 @@ export abstract class BaseModernEntityDeletedListener extends RetryableListener<
           entityType: entity.entity,
           entityId: entity.entityId,
           userId,
+          // UC-3162: silme nedeni (örn. 'refetch') stratejiye ulaşır; yoksa alan hiç eklenmez
+          ...(entity.reason ? { reason: entity.reason } : {}),
           serviceName: this.serviceName,
           config: {
             useTransactions: this.shouldUseTransactions(),

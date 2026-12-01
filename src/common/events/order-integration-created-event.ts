@@ -12,5 +12,10 @@ export interface OrderIntegrationCreatedEvent {
         timestamp?: Date;
         /** UC-1532: geçmiş aktarımı (backfill) işinden gelen parti; orders canlı alım gecikmesi metriğine katmaz. Yoksa canlı. */
         backfill?: boolean;
+        /**
+         * UC-3162: "Tekrar Çek" partisi (isteğe bağlı, additive). true: platform veriyi gerçekten döndürdü; orders aynı kilit içinde
+         * önce doğrular, sonra eski siparişi siler (EntityDeleted `reason: 'refetch'`) ve yenisini yaratır. Yoksa normal alım.
+         */
+        refetch?: boolean;
     }
 }

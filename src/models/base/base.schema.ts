@@ -61,6 +61,8 @@ export interface EmitReturnConfig {
     timestamp: string;
     userId?: string;
     metadata?: any;
+    /** UC-3162: EntityDeleted öğesine taşınan silme nedeni (isteğe bağlı) */
+    reason?: string;
 }
 
 export type MongoQuery<T> = {

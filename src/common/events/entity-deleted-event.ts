@@ -10,6 +10,8 @@ export interface EntityDeletedEvent {
             timestamp: string;
             userId?: string;
             metadata?: any;
+            /** UC-3162: silmenin nedeni (isteğe bağlı, additive). 'refetch': Tekrar Çek; tüketici dışarı gitmiş belgeye dokunmaz. */
+            reason?: string;
         }[];
     };
 }
