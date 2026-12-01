@@ -3,7 +3,7 @@
  * Alan yoksa bağlama hiç eklenmez (geri uyum: alanı bilmeyen yayıncı eski davranışla çalışır).
  */
 import { BaseModernEntityDeletedListener } from '../events/listeners/BaseModernEntityDeletedListener';
-import { EntityDeletedEvent } from '../common';
+import { EntityDeletedEvent, ENTITY_DELETED_REASON_REFETCH } from '../common';
 import { createFakeStan } from '../test/fakes/eventDeliveryHarness';
 import { entityDeletionRegistry } from '../services/entityDeletionRegistry';
 
@@ -24,7 +24,10 @@ class TestListener extends BaseModernEntityDeletedListener {
     readonly queueGroupName = 'uc3162test-service';
     protected readonly tracer = undefined;
     protected isEntityManagedByService(): boolean { return true; }
-    protected async legacyFallback(): Promise<void> { /* kullanılmaz */ }
+    readonly legacyCalls: Array<{ entityId: string; reason?: string }> = [];
+    protected async legacyFallback(entity: { entityId: string; reason?: string }): Promise<void> {
+        this.legacyCalls.push({ entityId: entity.entityId, reason: entity.reason });
+    }
 }
 
 const item = (extra: Record<string, unknown> = {}) => ({
@@ -45,7 +48,7 @@ describe('UC-3162 EntityDeleted reason', () => {
 
     it("reason: 'refetch' strateji bağlamına geçer", async () => {
         const listener = new TestListener(createFakeStan() as any);
-        await listener.processEvent({ entity: 'uc3162order', list: [item({ reason: 'refetch' })] } as EntityDeletedEvent['data']);
+        await listener.processEvent({ entity: 'uc3162order', list: [item({ reason: ENTITY_DELETED_REASON_REFETCH })] } as EntityDeletedEvent['data']);
 
         expect(executeSpy).toHaveBeenCalledTimes(1);
         expect(executeSpy.mock.calls[0][0]).toMatchObject({ entityId: ORDER_ID, reason: 'refetch' });
@@ -57,5 +60,13 @@ describe('UC-3162 EntityDeleted reason', () => {
 
         expect(executeSpy).toHaveBeenCalledTimes(1);
         expect(Object.prototype.hasOwnProperty.call(executeSpy.mock.calls[0][0], 'reason')).toBe(false);
+    });
+
+    it('R2: strateji yoksa legacyFallback reason\'ı alır', async () => {
+        (entityDeletionRegistry.resolve as jest.Mock).mockReturnValue(undefined);
+        const listener = new TestListener(createFakeStan() as any);
+        await listener.processEvent({ entity: 'uc3162order', list: [item({ reason: ENTITY_DELETED_REASON_REFETCH })] } as EntityDeletedEvent['data']);
+
+        expect(listener.legacyCalls).toEqual([{ entityId: ORDER_ID, reason: 'refetch' }]);
     });
 });

@@ -1,6 +1,7 @@
 import mongoose, { Document, Model } from "mongoose";
 import { SortType } from '../../common';
 import { EntityType, ServiceName } from '../../common/types';
+import type { EntityDeletedReason } from '../../common/events/entity-deleted-event';
 export declare const VERSION_TRACKING_CONFIGS: Map<string, {
     enableVersionTracking: boolean;
     versionTrackingConfig?: any;
@@ -58,7 +59,7 @@ export interface EmitReturnConfig {
     userId?: string;
     metadata?: any;
     /** UC-3162: EntityDeleted öğesine taşınan silme nedeni (isteğe bağlı) */
-    reason?: string;
+    reason?: EntityDeletedReason;
 }
 export type MongoQuery<T> = {
     [P in keyof T]?: T[P] | {

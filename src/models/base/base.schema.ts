@@ -7,6 +7,7 @@ import { EntityType, ServiceName } from '../../common/types';
 import { Subjects } from '../../common/events';
 import { logger } from '../../services/logger.service';
 import { EventMetrics } from '../../metrics/EventMetrics';
+import type { EntityDeletedReason } from '../../common/events/entity-deleted-event';
 import { writeVersionEventToOutbox } from '../../utils/versionEventOutbox.util';
 
 // ✅ Global Map: Model isimlerine göre version tracking config saklama
@@ -62,7 +63,7 @@ export interface EmitReturnConfig {
     userId?: string;
     metadata?: any;
     /** UC-3162: EntityDeleted öğesine taşınan silme nedeni (isteğe bağlı) */
-    reason?: string;
+    reason?: EntityDeletedReason;
 }
 
 export type MongoQuery<T> = {

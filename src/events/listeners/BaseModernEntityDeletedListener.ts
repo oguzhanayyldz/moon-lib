@@ -1,4 +1,4 @@
-import { RetryableListener, EntityDeletedEvent, Subjects, logger } from '../..';
+import { RetryableListener, EntityDeletedEvent, EntityDeletedReason, Subjects, logger } from '../..';
 import { entityDeletionRegistry } from '../../services/entityDeletionRegistry';
 import { ENTITY_DELETED_MAX_LIST } from '../../utils/entityDeletedOutbox.util';
 import { Stan } from 'node-nats-streaming';
@@ -188,7 +188,7 @@ export abstract class BaseModernEntityDeletedListener extends RetryableListener<
    * Process individual entity deletion with strategy pattern and fallback
    */
   private async processEntityDeletion(
-    entity: { entity: string; entityId: string; reason?: string }, 
+    entity: { entity: string; entityId: string; reason?: EntityDeletedReason }, 
     userId: string,
     parentSpan?: any
   ): Promise<void> {
@@ -1028,8 +1028,11 @@ console.log('Initialization errors:', resilience.initializationStatus.totalError
    * Legacy fallback implementation - must be implemented by subclasses
    * This method should handle entity deletion using the old switch-case pattern
    */
+  // UC-3162 (R2): `reason` isteğe bağlı üçüncü alan olarak GELİR (örn. 'refetch') ama strateji yolundaki gibi otomatik
+  // uygulanmaz: legacy yolu yalnız stratejisi olmayan varlıklar içindir. Alt sınıf imzası `{entity, entityId}` kalabilir
+  // (uyumlu); nedene göre davranmak isteyen legacy alt sınıf `reason`'ı okur.
   protected abstract legacyFallback(
-    entity: { entity: string; entityId: string },
+    entity: { entity: string; entityId: string; reason?: EntityDeletedReason },
     userId: string,
     span?: any
   ): Promise<void>;
