@@ -12,6 +12,11 @@ export interface AuthFailureResponseSummary {
     rateLimitHeaders?: Record<string, string>;
     /** Govdenin ilk 200 karakteri, ONCE maskelenmis sonra kesilmis */
     bodySnippet?: string;
+    /**
+     * UC-2295: yoklamayi tetikleyen neden (orn. tetiklenmis kimlik yoklamasi). Opsiyonel — geriye uyumlu;
+     * eski yayincilar gondermez, summarizeAuthFailureResponse doldurmaz (yayinci kendi ekler).
+     */
+    trigger?: string;
 }
 /**
  * Auth hatasi esigi asildiginda yayinlanan event.
