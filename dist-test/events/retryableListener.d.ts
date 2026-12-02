@@ -76,6 +76,12 @@ export declare abstract class RetryableListener<T extends Event> extends Listene
      */
     listen(): void;
     /**
+     * UC-1979: olay kilidinin Redis anahtarı. Kuyruk grubu (servis) anahtarda: paylaşılan Redis DB'de aynı yayın
+     * olayını (ör. UserIntegrationSettings) işleyen iki servis birbirinin kilidini görmez. Eski biçim
+     * `lock:<subject>:<eventId>` idi; kilidi yenileyen/okuyan alt sınıflar anahtarı buradan almalı.
+     */
+    protected lockKeyFor(eventId: string): string;
+    /**
      * Distributed lock ile işlem yapmak için yardımcı metod
      */
     protected processWithLock<R>(eventId: string, callback: () => Promise<R>, payloadFingerprint?: string, deliverySequence?: number): Promise<R>;

@@ -723,10 +723,11 @@ class BaseApiClient {
         }
     }
     setupRateLimiter(config) {
+        var _a, _b;
         this.rateLimiter = new rate_limiter_flexible_1.RateLimiterMemory({
             points: config.points,
             duration: config.duration,
-            blockDuration: config.blockDuration || config.duration
+            blockDuration: (_a = config.blockDuration) !== null && _a !== void 0 ? _a : config.duration
         });
         // Issue #604: Servis-grubu limitleri tanimliysa her grup icin ayri sayac kur.
         // Gruplar config'de bilindigi icin eager olusturulur (lazy'ye gerek yok).
@@ -735,7 +736,7 @@ class BaseApiClient {
             this.rateLimiterGroups.set(groupName, new rate_limiter_flexible_1.RateLimiterMemory({
                 points: groupConfig.points,
                 duration: groupConfig.duration,
-                blockDuration: groupConfig.blockDuration || groupConfig.duration
+                blockDuration: (_b = groupConfig.blockDuration) !== null && _b !== void 0 ? _b : groupConfig.duration
             }));
         }
         if (this.rateLimiterGroups.size > 0) {
