@@ -493,8 +493,34 @@ export class OptimisticLockingUtil {
         version: number,
         updateFields: Record<string, any>,
         operationName?: string
-    ): Promise<{ outcome: 'applied' | 'stale' | 'missing'; doc: T | null }> {
+    ): Promise<{ outcome: 'applied' | 'stale' | 'missing'; doc: T | null }>;
+    /**
+     * UC-2444: `returnPreImage: true` → sonuç `before` (CAS'ın EZDİĞİ belge, aynı atomik işlemden) da taşır.
+     * Kopya alanının bir önceki değerine göre yan yazım yapan çağıran (inventory barkod yayımı, UC-2440/UC-2449)
+     * eşzamanlı olayın yazdığı ARA değeri ayrı bir okumayla kaçırabilir; ön görüntü kaçırmaz.
+     * Bu kipte `doc` CAS'tan SONRA yeniden okunur: en az `version` sürümündedir (araya daha yeni CAS girdiyse o).
+     * `stale` / `missing` → `before: null`. Seçenek verilmezse davranış ve dönüş değişmez.
+     */
+    static async applyVersionedUpdate<T = any>(
+        Model: any,
+        id: string,
+        version: number,
+        updateFields: Record<string, any>,
+        operationName: string | undefined,
+        options: { returnPreImage: true }
+    ): Promise<{ outcome: 'applied' | 'stale' | 'missing'; doc: T | null; before: T | null }>;
+    static async applyVersionedUpdate<T = any>(
+        Model: any,
+        id: string,
+        version: number,
+        updateFields: Record<string, any>,
+        operationName?: string,
+        options: { returnPreImage?: boolean } = {}
+    ): Promise<{ outcome: 'applied' | 'stale' | 'missing'; doc: T | null; before?: T | null }> {
         const docName = operationName || `${Model.modelName} ${id}`;
+        const withPreImage = options.returnPreImage === true;
+        const result = (outcome: 'applied' | 'stale' | 'missing', doc: T | null, before: T | null) =>
+            withPreImage ? { outcome, doc, before } : { outcome, doc };
 
         /**
          * İKİ TUR ZORUNLU (kendi race testinde yakalandı, 31/08): CAS eşleşmeyip
@@ -507,13 +533,17 @@ export class OptimisticLockingUtil {
         for (let attempt = 0; attempt < 2; attempt++) {
             // `version` alanı filtrede kilit, $set'te hedef — updateFields'tan
             // gelecek bir version bu sözleşmeyi sessizce bozar, burada ezilir.
-            const doc = await Model.findOneAndUpdate(
+            const written = await Model.findOneAndUpdate(
                 { _id: id, version: { $lt: version } },
                 { $set: { ...updateFields, version, updatedOn: new Date() } },
-                { new: true }
+                { new: !withPreImage }
             );
 
-            if (doc) {
+            if (written) {
+                // Ön görüntü kipinde yayın kimlik + açık sürümle yapılır (publishVersionEvent new:false sözleşmesi)
+                const doc = withPreImage
+                    ? (await Model.findOne({ _id: id, includeDeleted: true })) ?? written
+                    : written;
                 try {
                     // updateMetadataWithRetry ile AYNI yayın yolu: sync servisi
                     // (EntitySyncState/versionDiff) kopyanın ilerlediğini görmeli.
@@ -522,7 +552,7 @@ export class OptimisticLockingUtil {
                     logger.error(`❌ Versiyon event'i yayınlanamadı (${docName}):`, error);
                     // Yayın hatası yazımı geri almaz; drift'i sync döngüsü yakalar
                 }
-                return { outcome: 'applied', doc };
+                return result('applied', doc, withPreImage ? written : null);
             }
 
             // `includeDeleted: true` ŞART — soft-delete edilmiş kopya "yok"
@@ -532,12 +562,12 @@ export class OptimisticLockingUtil {
                 .lean();
 
             if (!exists) {
-                return { outcome: 'missing', doc: null };
+                return result('missing', null, null);
             }
             // exists ama eşleşmedi → ikinci turda kesinleşir
         }
 
-        return { outcome: 'stale', doc: null };
+        return result('stale', null, null);
     }
 
     /**

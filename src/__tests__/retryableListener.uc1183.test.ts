@@ -45,7 +45,8 @@ interface StuckEvent extends Event {
 }
 
 const payload: StuckEvent['data'] = { id: 'stuck-1' };
-const lockKey = envScopedKey(`lock:${Subjects.OrderCreated}:stuck-${payload.id}`);
+// UC-1979: anahtar kuyruk grubunu (servis) taşır.
+const lockKey = envScopedKey(`lock:uc1183-test:${Subjects.OrderCreated}:stuck-${payload.id}`);
 
 class StuckListener extends RetryableListener<StuckEvent> {
     subject: Subjects.OrderCreated = Subjects.OrderCreated;

@@ -858,18 +858,26 @@ export const OptimisticLockingUtil = {
         }
     ),
     applyVersionedUpdate: jest.fn().mockImplementation(
-        async (Model: any, id: string, version: number, updateFields: Record<string, any>, _operationName?: string) => {
+        async (Model: any, id: string, version: number, updateFields: Record<string, any>, _operationName?: string,
+            options: { returnPreImage?: boolean } = {}) => {
             // GERÇEK implementasyonla AYNI atomik sorgu + AYNI iki-tur TOCTOU
             // koruması — yarış testleri ancak böyle anlamlı kalır (basit bir
             // sahte, sınanan yarışın kendisini yok eder). Yalnız versiyon-event
             // yayını atlanır: test ortamında outbox yok.
+            // UC-2444: `returnPreImage` gerçek imzayla aynı (before = CAS'ın ezdiği belge)
+            const withPreImage = options.returnPreImage === true;
+            const result = (outcome: string, doc: any, before: any) => (withPreImage ? { outcome, doc, before } : { outcome, doc });
             for (let attempt = 0; attempt < 2; attempt++) {
-                const doc = await Model.findOneAndUpdate(
+                const written = await Model.findOneAndUpdate(
                     { _id: id, version: { $lt: version } },
                     { $set: { ...updateFields, version, updatedOn: new Date() } },
-                    { new: true }
+                    { new: !withPreImage }
                 );
-                if (doc) return { outcome: 'applied', doc };
+                if (written) {
+                    if (!withPreImage) return { outcome: 'applied', doc: written };
+                    const fresh = await Model.findOne({ _id: id, includeDeleted: true });
+                    return result('applied', fresh ?? written, written);
+                }
                 // Zincir-güvenli exists: model MOCK'LANMIŞ testlerde findOne
                 // sorgu nesnesi değil düz değer/promise dönebilir — select/lean
                 // varsa kullanılır, yoksa sonuç doğrudan değerlendirilir.
@@ -877,11 +885,11 @@ export const OptimisticLockingUtil = {
                 const exists = (query && typeof query.select === 'function')
                     ? await query.select('_id').lean()
                     : await query;
-                if (!exists) return { outcome: 'missing', doc: null };
+                if (!exists) return result('missing', null, null);
                 // exists ama eşleşmedi: arada doğmuş düşük versiyon olabilir —
                 // ikinci turda kesinleşir (versiyonlar yalnız yukarı gider)
             }
-            return { outcome: 'stale', doc: null };
+            return result('stale', null, null);
         }
     ),
     retryWithOptimisticLocking: jest.fn().mockImplementation(async (operation, maxRetries = 3, backoffMs = 100, operationName = 'operation') => {

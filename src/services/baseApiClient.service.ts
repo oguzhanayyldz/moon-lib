@@ -913,7 +913,7 @@ export abstract class BaseApiClient implements IApiClient {
     this.rateLimiter = new RateLimiterMemory({
       points: config.points,
       duration: config.duration,
-      blockDuration: config.blockDuration || config.duration
+      blockDuration: config.blockDuration ?? config.duration
     });
 
     // Issue #604: Servis-grubu limitleri tanimliysa her grup icin ayri sayac kur.
@@ -923,7 +923,7 @@ export abstract class BaseApiClient implements IApiClient {
       this.rateLimiterGroups.set(groupName, new RateLimiterMemory({
         points: groupConfig.points,
         duration: groupConfig.duration,
-        blockDuration: groupConfig.blockDuration || groupConfig.duration
+        blockDuration: groupConfig.blockDuration ?? groupConfig.duration
       }));
     }
 

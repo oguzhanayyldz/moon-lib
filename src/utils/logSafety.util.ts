@@ -606,8 +606,10 @@ function isValidTurkishNationalId(candidate: string): boolean {
 
 /**
  * UC-2412: metindeki TR IBAN'ları ve sağlama toplamı geçerli TC kimlik numaralarını `PERSONAL_DATA_MASK`
- * yapar. Bugün yalnız errorHandler'ın 4xx/5xx satırı kullanır; `redactPersonalDataPatterns`'e (kütüphane
- * geneli) bağlanması ayrı iştir (UC-2413), çünkü entegrasyon gövdelerinde yanlış pozitif ölçülmedi.
+ * yapar. UC-2413'ten beri `redactPersonalDataPatterns` da çağırır (kütüphane geneli: entegrasyon istek/yanıt
+ * günlüğü, auth hata özeti, errorHandler). Yanlış pozitif sınırı: sağlaması tutan 11 haneli bir sipariş/takip
+ * numarası (rastgele 11 hanenin ~%1'i) günlükte maskeli görünür; 10/12/13 haneli sayılar ve `0` ile başlayan
+ * telefon/barkod etkilenmez.
  * Sınır: yabancı IBAN, noktalı/tireli yazılmış TC (`123.456.789-50`) ve sağlaması geçersiz TC maskelenmez.
  */
 export function redactNationalIdAndIbanPatterns(text: string): string {
@@ -619,7 +621,8 @@ export function redactNationalIdAndIbanPatterns(text: string): string {
 }
 
 export function redactPersonalDataPatterns(text: string): string {
-    return text
+    // UC-2413: IBAN/TC önce — IBAN'ın rakam grupları telefon kalıbına parça parça düşmesin.
+    return redactNationalIdAndIbanPatterns(text)
         .replace(EMAIL_CANDIDATE_PATTERN, (match) => {
             const domain = match.slice(match.lastIndexOf('@') + 1);
             return EMAIL_DOMAIN_TLD_PATTERN.test(domain) ? PERSONAL_DATA_MASK : match;

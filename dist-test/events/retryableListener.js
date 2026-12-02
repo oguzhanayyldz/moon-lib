@@ -111,6 +111,14 @@ class RetryableListener extends common_1.Listener {
         deadLetterReplayRegistry_1.deadLetterReplayRegistry.register(this, this.options.deadLetterReplay);
     }
     /**
+     * UC-1979: olay kilidinin Redis anahtarı. Kuyruk grubu (servis) anahtarda: paylaşılan Redis DB'de aynı yayın
+     * olayını (ör. UserIntegrationSettings) işleyen iki servis birbirinin kilidini görmez. Eski biçim
+     * `lock:<subject>:<eventId>` idi; kilidi yenileyen/okuyan alt sınıflar anahtarı buradan almalı.
+     */
+    lockKeyFor(eventId) {
+        return (0, redisEnvScope_util_1.envScopedKey)(`lock:${this.queueGroupName}:${this.subject}:${eventId}`);
+    }
+    /**
      * Distributed lock ile işlem yapmak için yardımcı metod
      */
     async processWithLock(eventId, callback, payloadFingerprint, deliverySequence) {
@@ -118,7 +126,7 @@ class RetryableListener extends common_1.Listener {
         // (REDIS_KEY_ENV || NODE_ENV || 'production'). invoice ve shipment prod'da NODE_ENV=development
         // koşar; REDIS_KEY_ENV=production verilmezse orada da `development:` öneki alır.
         // Farklı ortamlar aynı eventId için birbirinin kilidini tutup mesajı düşürtemez.
-        const lockKey = (0, redisEnvScope_util_1.envScopedKey)(`lock:${this.subject}:${eventId}`);
+        const lockKey = this.lockKeyFor(eventId);
         const owner = process.env.POD_NAME || process.env.HOSTNAME || Math.random().toString();
         // Parmak izi kilit değerine yazılır: çatışan teslim, kilidi aynı içeriğin mi yoksa aynı eventId'yi
         // paylaşan başka bir olayın mı tuttuğunu buradan ayırt eder (TASK-MUD6C7R77TT38).
@@ -276,7 +284,7 @@ class RetryableListener extends common_1.Listener {
                 catch (lockError) {
                     if ((_a = lockError.message) === null || _a === void 0 ? void 0 : _a.includes('Lock acquisition failed')) {
                         // Lock alınamadı — kısa jitter ile return, blocking sleep YAPMA
-                        const lockKey = (0, redisEnvScope_util_1.envScopedKey)(`lock:${this.subject}:${eventId}`);
+                        const lockKey = this.lockKeyFor(eventId);
                         try {
                             const ttl = await redisWrapper_service_1.redisWrapper.client.ttl(lockKey);
                             span.setTag('lock.conflict', true);
