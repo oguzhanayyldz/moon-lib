@@ -483,7 +483,8 @@ describe('RetryableListener', () => {
         const testData: TestEvent['data'] = {
             list: [{ id: 'test-123', user: 'user-456' }]
         };
-        const unscopedLockKey = `lock:${Subjects.UserIntegrationSettings}:test-event-test-123`;
+        // UC-1979: anahtar kuyruk grubunu (servis) taşır; ortam öneki kuralı değişmedi.
+        const unscopedLockKey = `lock:test-queue-group:${Subjects.UserIntegrationSettings}:test-event-test-123`;
         const originalNodeEnv = process.env.NODE_ENV;
         const originalRedisKeyEnv = process.env.REDIS_KEY_ENV;
 

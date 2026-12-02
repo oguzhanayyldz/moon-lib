@@ -52,7 +52,8 @@ interface OrderCopyEvent extends Event {
 
 const payload: OrderCopyEvent['data'] = { id: 'order-1', version: 1 };
 const eventId = `order-copy-${payload.id}`;
-const lockKey = envScopedKey(`lock:${Subjects.OrderCreated}:${eventId}`);
+// UC-1979: anahtar kuyruk grubunu (servis) taşır.
+const lockKey = envScopedKey(`lock:uc1020-test:${Subjects.OrderCreated}:${eventId}`);
 const retryKey = envScopedKey(`event:retry:${Subjects.OrderCreated}:${eventId}`);
 
 const duplicateKeyError = () =>

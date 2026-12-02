@@ -482,7 +482,7 @@ describe('#648 DLQ-H — DeadLetterProcessorJob replay safety', () => {
         listener.listen();
         const record = seedQueued(svcA.deadLetters);
         // A live delivery of the same event holds the lock in another pod.
-        await redisWrapper.client.set(envScopedKey(`lock:${Subjects.StockUpdated}:${record.eventId}`), 'another-pod', { NX: true, EX: 30 });
+        await redisWrapper.client.set(envScopedKey(`lock:svc-a-stock-copy:${Subjects.StockUpdated}:${record.eventId}`), 'another-pod', { NX: true, EX: 30 });
 
         await svcA.processor.processPendingEvents();
 
@@ -799,7 +799,7 @@ describe('#648 DLQ-H — DeadLetterProcessorJob replay safety', () => {
 
 describe('#648 DLQ-H — RetryableListener.replayDeadLetter', () => {
     const retryKey = envScopedKey(`event:retry:${Subjects.StockUpdated}:svc-a-stock-${stockV3.id}-v${stockV3.version}`);
-    const lockKey = envScopedKey(`lock:${Subjects.StockUpdated}:svc-a-stock-${stockV3.id}-v${stockV3.version}`);
+    const lockKey = envScopedKey(`lock:svc-a-stock-copy:${Subjects.StockUpdated}:svc-a-stock-${stockV3.id}-v${stockV3.version}`);
     let bus: ReturnType<typeof createFakeStanBus>;
 
     beforeEach(() => {
