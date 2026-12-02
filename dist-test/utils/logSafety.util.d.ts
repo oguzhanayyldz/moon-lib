@@ -230,6 +230,9 @@ export declare function isSensitiveLogMetaField(name: string, value: unknown): b
  * tokens. Unlike `maskErrorText`, the name-based pair rules of `redactSensitiveText`
  * are not applied: on the services' 11,316 logger messages (UC-832) they changed 46, all diagnostic ids
  * (`LockKey: …`, `syncSessionId: …`, `dedup key: …`, "basic info") and no credential.
+ * UC-3277: TR IBAN'lar ve sağlaması geçerli TC kimlik numaraları da `PERSONAL_DATA_MASK` olur
+ * (`redactNationalIdAndIbanPatterns`; yanlış pozitif sınırı orada yazılı). E-postanın yerel kısmı zaten
+ * userinfo kuralıyla `****@alan` olur. Telefon deseni bilerek uygulanmaz (tutar/SKU yanlış pozitifi).
  */
 export declare function maskLogMessageText(text: string): string;
 /**
