@@ -84,10 +84,31 @@ describe('EncryptionUtil', () => {
             }).toThrow('Invalid encrypted value format');
         });
 
+        // İlk baytı XOR ile çevirir: bayt ne olursa olsun şifreli metin MUTLAKA değişir.
+        // (Eski yöntem ilk baytı 'ff' yapıyordu; bayt zaten 'ff' ise metin aynı kalıyordu → 1/256 kırmızı, UC-1780.)
+        const tamperFirstByte = (hex: string): string =>
+            (parseInt(hex.substring(0, 2), 16) ^ 0xff).toString(16).padStart(2, '0') + hex.substring(2);
+
         it('should throw on tampered ciphertext', () => {
             const encrypted = EncryptionUtil.encrypt('test');
             const parts = encrypted.split(':');
-            parts[2] = 'ff' + parts[2].substring(2); // tamper ciphertext
+            parts[2] = tamperFirstByte(parts[2]);
+            expect(parts.join(':')).not.toBe(encrypted);
+            expect(() => {
+                EncryptionUtil.decrypt(parts.join(':'));
+            }).toThrow();
+        });
+
+        it('should throw on tampered ciphertext even when first byte is already ff (UC-1780)', () => {
+            // Eski flake'in tetiklendiği durumu belirlenimci üret: ilk baytı 'ff' olan bir şifreli metin bul.
+            let encrypted = '';
+            for (let i = 0; i < 20000 && !encrypted.split(':')[2]?.startsWith('ff'); i++) {
+                encrypted = EncryptionUtil.encrypt('test');
+            }
+            const parts = encrypted.split(':');
+            expect(parts[2].startsWith('ff')).toBe(true);
+            parts[2] = tamperFirstByte(parts[2]);
+            expect(parts.join(':')).not.toBe(encrypted);
             expect(() => {
                 EncryptionUtil.decrypt(parts.join(':'));
             }).toThrow();
