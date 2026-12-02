@@ -926,11 +926,16 @@ export function isSensitiveLogMetaField(name: string, value: unknown): boolean {
  * tokens. Unlike `maskErrorText`, the name-based pair rules of `redactSensitiveText`
  * are not applied: on the services' 11,316 logger messages (UC-832) they changed 46, all diagnostic ids
  * (`LockKey: …`, `syncSessionId: …`, `dedup key: …`, "basic info") and no credential.
+ * UC-3277: TR IBAN'lar ve sağlaması geçerli TC kimlik numaraları da `PERSONAL_DATA_MASK` olur
+ * (`redactNationalIdAndIbanPatterns`; yanlış pozitif sınırı orada yazılı). E-postanın yerel kısmı zaten
+ * userinfo kuralıyla `****@alan` olur. Telefon deseni bilerek uygulanmaz (tutar/SKU yanlış pozitifi).
  */
 export function maskLogMessageText(text: string): string {
-    return maskUriTextOrEmpty(text)
-        .replace(JWT_PATTERN, REDACTED_FIELD_MASK)
-        .replace(BARE_BEARER_PATTERN, `$1 ${REDACTED_FIELD_MASK}`);
+    return redactNationalIdAndIbanPatterns(
+        maskUriTextOrEmpty(text)
+            .replace(JWT_PATTERN, REDACTED_FIELD_MASK)
+            .replace(BARE_BEARER_PATTERN, `$1 ${REDACTED_FIELD_MASK}`)
+    );
 }
 
 // MongoDB E11000 message: the conflicting value (an e-mail, a code) sits between the braces after `dup key:`.
