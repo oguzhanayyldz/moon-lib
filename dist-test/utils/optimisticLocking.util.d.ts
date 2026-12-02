@@ -212,6 +212,20 @@ export declare class OptimisticLockingUtil {
         doc: T | null;
     }>;
     /**
+     * UC-2444: `returnPreImage: true` → sonuç `before` (CAS'ın EZDİĞİ belge, aynı atomik işlemden) da taşır.
+     * Kopya alanının bir önceki değerine göre yan yazım yapan çağıran (inventory barkod yayımı, UC-2440/UC-2449)
+     * eşzamanlı olayın yazdığı ARA değeri ayrı bir okumayla kaçırabilir; ön görüntü kaçırmaz.
+     * Bu kipte `doc` CAS'tan SONRA yeniden okunur: en az `version` sürümündedir (araya daha yeni CAS girdiyse o).
+     * `stale` / `missing` → `before: null`. Seçenek verilmezse davranış ve dönüş değişmez.
+     */
+    static applyVersionedUpdate<T = any>(Model: any, id: string, version: number, updateFields: Record<string, any>, operationName: string | undefined, options: {
+        returnPreImage: true;
+    }): Promise<{
+        outcome: 'applied' | 'stale' | 'missing';
+        doc: T | null;
+        before: T | null;
+    }>;
+    /**
     * Context-aware updateMetadataWithRetry: Request object'ten session algılama
     *
     * @static
