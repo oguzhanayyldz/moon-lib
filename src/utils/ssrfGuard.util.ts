@@ -39,6 +39,17 @@ export type LookupFn = (hostname: string) => Promise<LookupResult[]>;
 
 const defaultLookup: LookupFn = (hostname) => dns.promises.lookup(hostname, { all: true, verbatim: true });
 
+/** RV3443-5: yanıt vermeyen DNS sunucusu libuv thread pool'unu (varsayılan 4) doldurmasın; süre aşılınca `unresolvable`. */
+export const DEFAULT_LOOKUP_TIMEOUT_MS = 3000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('dns_timeout')), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 const stripHost = (raw: string): string => raw.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
 
 /** IPv4 adresinin özel, döngü, yerel bağlantı, CGNAT, çoklu yayın ya da ayrılmış aralıkta olup olmadığı */
@@ -138,13 +149,13 @@ export function isPrivateHost(rawHostname: string): boolean {
  * `unresolvable`: kapı kapalı kalsın mı (bağlanılacaksa evet) yoksa geçsin mi (yalnız yönlendirme) çağıranın kararıdır.
  * `lookup` testte taklit edilir; varsayılan `dns.promises.lookup(all:true)`.
  */
-export async function assertPublicHost(rawHostname: string, opts: { lookup?: LookupFn } = {}): Promise<void> {
+export async function assertPublicHost(rawHostname: string, opts: { lookup?: LookupFn; timeoutMs?: number } = {}): Promise<void> {
     const host = stripHost(rawHostname);
     if (isPrivateHost(host)) throw new PrivateHostError('private_literal', host);
     if (net.isIP(host)) return;
     let addresses: LookupResult[];
     try {
-        addresses = await (opts.lookup ?? defaultLookup)(host);
+        addresses = await withTimeout((opts.lookup ?? defaultLookup)(host), opts.timeoutMs ?? DEFAULT_LOOKUP_TIMEOUT_MS);
     } catch {
         throw new PrivateHostError('unresolvable', host);
     }
@@ -163,11 +174,19 @@ export type NodeLookup = (hostname: string, options: any, callback: LookupCallba
  */
 export function createSafeLookup(base: NodeLookup = dns.lookup as unknown as NodeLookup, allowPrivate: () => boolean = () => false): NodeLookup {
     return (hostname, options, callback) => {
-        const wantAll = !!options?.all;
-        base(hostname, { ...(typeof options === 'object' ? options : {}), all: true }, (err: any, addresses: any) => {
+        // RV3443-6: `lookup(host, 6, cb)` biçimi — sayısal options family'dir
+        const opts = typeof options === 'number' ? { family: options } : typeof options === 'object' && options ? options : {};
+        const wantAll = !!opts.all;
+        base(hostname, { ...opts, all: true }, (err: any, addresses: any) => {
             if (err) return callback(err);
             const list: LookupResult[] = Array.isArray(addresses) ? addresses : [{ address: addresses, family: net.isIP(addresses) }];
-            if (!allowPrivate() && (list.length === 0 || list.some((a) => isPrivateAddress(a.address)))) {
+            if (list.length === 0) {
+                // boş liste: iç adres değil çözümleme hatası (gerçek dns.lookup da ENOTFOUND döner); allowPrivate'ta TypeError atılmasın
+                const notFound: NodeJS.ErrnoException = new Error(`getaddrinfo ENOTFOUND ${hostname}`);
+                notFound.code = 'ENOTFOUND';
+                return callback(notFound);
+            }
+            if (!allowPrivate() && list.some((a) => isPrivateAddress(a.address))) {
                 return callback(new PrivateHostError('private_resolved', hostname));
             }
             if (wantAll) return callback(null, list);

@@ -28,6 +28,8 @@ export type LookupResult = {
     family: number;
 };
 export type LookupFn = (hostname: string) => Promise<LookupResult[]>;
+/** RV3443-5: yanıt vermeyen DNS sunucusu libuv thread pool'unu (varsayılan 4) doldurmasın; süre aşılınca `unresolvable`. */
+export declare const DEFAULT_LOOKUP_TIMEOUT_MS = 3000;
 /** Çözümlenmiş bir IP adresi özel/ayrılmış mı. IP olmayan metin güvenli sayılmaz (true). */
 export declare function isPrivateAddress(ip: string): boolean;
 /**
@@ -43,6 +45,7 @@ export declare function isPrivateHost(rawHostname: string): boolean;
  */
 export declare function assertPublicHost(rawHostname: string, opts?: {
     lookup?: LookupFn;
+    timeoutMs?: number;
 }): Promise<void>;
 type LookupCallback = (err: NodeJS.ErrnoException | Error | null, address?: any, family?: number) => void;
 export type NodeLookup = (hostname: string, options: any, callback: LookupCallback) => void;

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PrivateHostError = void 0;
+exports.DEFAULT_LOOKUP_TIMEOUT_MS = exports.PrivateHostError = void 0;
 exports.isPrivateAddress = isPrivateAddress;
 exports.isPrivateHost = isPrivateHost;
 exports.assertPublicHost = assertPublicHost;
@@ -21,6 +21,15 @@ class PrivateHostError extends Error {
 }
 exports.PrivateHostError = PrivateHostError;
 const defaultLookup = (hostname) => dns_1.default.promises.lookup(hostname, { all: true, verbatim: true });
+/** RV3443-5: yanıt vermeyen DNS sunucusu libuv thread pool'unu (varsayılan 4) doldurmasın; süre aşılınca `unresolvable`. */
+exports.DEFAULT_LOOKUP_TIMEOUT_MS = 3000;
+function withTimeout(promise, ms) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('dns_timeout')), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 const stripHost = (raw) => raw.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
 /** IPv4 adresinin özel, döngü, yerel bağlantı, CGNAT, çoklu yayın ya da ayrılmış aralıkta olup olmadığı */
 function isPrivateIPv4(ip) {
@@ -136,7 +145,7 @@ function isPrivateHost(rawHostname) {
  * `lookup` testte taklit edilir; varsayılan `dns.promises.lookup(all:true)`.
  */
 async function assertPublicHost(rawHostname, opts = {}) {
-    var _a;
+    var _a, _b;
     const host = stripHost(rawHostname);
     if (isPrivateHost(host))
         throw new PrivateHostError('private_literal', host);
@@ -144,9 +153,9 @@ async function assertPublicHost(rawHostname, opts = {}) {
         return;
     let addresses;
     try {
-        addresses = await ((_a = opts.lookup) !== null && _a !== void 0 ? _a : defaultLookup)(host);
+        addresses = await withTimeout(((_a = opts.lookup) !== null && _a !== void 0 ? _a : defaultLookup)(host), (_b = opts.timeoutMs) !== null && _b !== void 0 ? _b : exports.DEFAULT_LOOKUP_TIMEOUT_MS);
     }
-    catch (_b) {
+    catch (_c) {
         throw new PrivateHostError('unresolvable', host);
     }
     if (!addresses || addresses.length === 0)
@@ -162,12 +171,20 @@ async function assertPublicHost(rawHostname, opts = {}) {
  */
 function createSafeLookup(base = dns_1.default.lookup, allowPrivate = () => false) {
     return (hostname, options, callback) => {
-        const wantAll = !!(options === null || options === void 0 ? void 0 : options.all);
-        base(hostname, Object.assign(Object.assign({}, (typeof options === 'object' ? options : {})), { all: true }), (err, addresses) => {
+        // RV3443-6: `lookup(host, 6, cb)` biçimi — sayısal options family'dir
+        const opts = typeof options === 'number' ? { family: options } : typeof options === 'object' && options ? options : {};
+        const wantAll = !!opts.all;
+        base(hostname, Object.assign(Object.assign({}, opts), { all: true }), (err, addresses) => {
             if (err)
                 return callback(err);
             const list = Array.isArray(addresses) ? addresses : [{ address: addresses, family: net_1.default.isIP(addresses) }];
-            if (!allowPrivate() && (list.length === 0 || list.some((a) => isPrivateAddress(a.address)))) {
+            if (list.length === 0) {
+                // boş liste: iç adres değil çözümleme hatası (gerçek dns.lookup da ENOTFOUND döner); allowPrivate'ta TypeError atılmasın
+                const notFound = new Error(`getaddrinfo ENOTFOUND ${hostname}`);
+                notFound.code = 'ENOTFOUND';
+                return callback(notFound);
+            }
+            if (!allowPrivate() && list.some((a) => isPrivateAddress(a.address))) {
                 return callback(new PrivateHostError('private_resolved', hostname));
             }
             if (wantAll)

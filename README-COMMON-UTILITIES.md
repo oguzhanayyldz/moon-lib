@@ -27,6 +27,22 @@ import { errorHandler } from '@xmoonx/moon-lib';
 app.use(errorHandler);
 ```
 
+### **SSRF Guard (`ssrfGuard`):**
+```typescript
+import { isPrivateHost, assertPublicHost, createSafeLookup, PrivateHostError } from '@xmoonx/moon-lib';
+import https from 'https';
+
+// 1) Senkron, DNS'siz: IP literal (bayt düzeyi) ve localhost / *.localhost
+if (isPrivateHost(new URL(userUrl).hostname)) throw new BadRequestError('private_address');
+
+// 2) DNS SONRASI denetim (127.0.0.1.nip.io gibi adlar); DNS 3 sn zaman aşımı → 'unresolvable'
+try { await assertPublicHost(hostname); } catch (e) { if (e instanceof PrivateHostError) { /* e.code */ } }
+
+// 3) Bağlantı ANI denetimi (DNS rebinding) — kullanıcı URL'ine sunucudan istek atan her istemcide
+const agent = new https.Agent({ lookup: createSafeLookup() as never });
+```
+Yardımcılar: `isPrivateHost`, `isPrivateAddress`, `assertPublicHost({ lookup, timeoutMs })`, `createSafeLookup(base, allowPrivate)`, `PrivateHostError`. Kullanıcı verdiği URL'e sunucudan istek atan yerde ÜÇÜNÜ birlikte kullan; kopya yazma (UC-3443).
+
 ### **Event System:**
 ```typescript
 import { 

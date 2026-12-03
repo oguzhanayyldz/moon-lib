@@ -150,3 +150,55 @@ describe('createSafeLookup (bağlantı anı, rebinding)', () => {
         });
     });
 });
+
+describe('UC-FX-3443 düzeltmeleri', () => {
+    const baseReturning = (addrs: Addr[]) => ((_h: string, _o: unknown, cb: (e: Error | null, a?: Addr[]) => void) => cb(null, addrs)) as never;
+
+    // RV3443-5: DNS yanıt vermezse thread pool / istek asılı kalmasın
+    it('DNS yanıt vermezse zaman aşımında unresolvable', async () => {
+        const hang = () => new Promise<Addr[]>(() => undefined);
+        const started = Date.now();
+        await expect(assertPublicHost('slow.example.com', { lookup: hang, timeoutMs: 50 })).rejects.toMatchObject({ code: 'unresolvable' });
+        expect(Date.now() - started).toBeLessThan(1000);
+    });
+
+    it('zaman aşımı süresinden önce yanıt gelirse normal denetim sürer', async () => {
+        const quick = async () => [{ address: '203.0.113.10', family: 4 }];
+        await expect(assertPublicHost('ok.example.com', { lookup: quick, timeoutMs: 500 })).resolves.toBeUndefined();
+        const priv = async () => [{ address: '10.0.0.5', family: 4 }];
+        await expect(assertPublicHost('bad.example.com', { lookup: priv, timeoutMs: 500 })).rejects.toMatchObject({ code: 'private_resolved' });
+    });
+
+    // RV3443-6: boş liste → TypeError değil ENOTFOUND (allowPrivate açıkken de)
+    it('allowPrivate açıkken boş liste ENOTFOUND hatası verir (TypeError değil)', (done) => {
+        createSafeLookup(baseReturning([]), () => true)('empty.example.com', {}, (err: any) => {
+            expect(err).toBeInstanceOf(Error);
+            expect(err).not.toBeInstanceOf(TypeError);
+            expect(err.code).toBe('ENOTFOUND');
+            done();
+        });
+    });
+
+    it('allowPrivate kapalıyken boş liste de ENOTFOUND (iç adres reddi değil)', (done) => {
+        createSafeLookup(baseReturning([]))('empty.example.com', {}, (err: any) => {
+            expect(err.code).toBe('ENOTFOUND');
+            done();
+        });
+    });
+
+    // RV3443-6: sayısal options = family
+    it('sayısal options (family) temel çözümleyiciye family olarak iletilir', (done) => {
+        const seen: any[] = [];
+        const base = ((_h: string, o: unknown, cb: (e: Error | null, a?: Addr[]) => void) => {
+            seen.push(o);
+            cb(null, [{ address: '2606:4700::1111', family: 6 }]);
+        }) as never;
+        createSafeLookup(base)('v6.example.com', 6, (err: any, address: any, family: any) => {
+            expect(err).toBeNull();
+            expect(seen[0]).toMatchObject({ family: 6, all: true });
+            expect(address).toBe('2606:4700::1111');
+            expect(family).toBe(6);
+            done();
+        });
+    });
+});
