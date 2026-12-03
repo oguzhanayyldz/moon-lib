@@ -143,6 +143,7 @@ __exportStar(require("./utils/duplicateKeyError.util"), exports);
 __exportStar(require("./utils/eventErrorClassification.util"), exports);
 __exportStar(require("./utils/itemErrorCollector.util"), exports);
 __exportStar(require("./utils/lockHeartbeat.util"), exports);
+__exportStar(require("./utils/ssrfGuard.util"), exports);
 __exportStar(require("./events/retryableListener"), exports);
 __exportStar(require("./events/listeners/BaseModernEntityDeletedListener"), exports);
 __exportStar(require("./events/listeners/BaseUserSessionsRevokedListener"), exports);
