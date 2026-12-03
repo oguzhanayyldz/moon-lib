@@ -32,6 +32,15 @@ export function resolveIntegrationStatusFromApproval(approvalStatus?: ProductApp
 }
 
 /**
+ * Pazaryerinin bir ürünü onaylamama/bekletme nedeni (pazaryerinden bağımsız biçim).
+ * @interface ProductApprovalReason
+ */
+export interface ProductApprovalReason {
+    title: string;
+    description?: string;
+}
+
+/**
  * Catalog servisi ile entegrasyonlar arasında ürün eşleştirme için kullanılan basitleştirilmiş ürün verisi
  * @interface ProductSyncedData
  */
@@ -47,6 +56,7 @@ export interface ProductSyncedData {
     isFromOurSystem?: boolean;
     variantId?: string; // Normal ürünlerde platform variant ID (ikas'ta her ürünün en az 1 variant'ı var)
     approvalStatus?: ProductApprovalStatus; // Pazaryeri onay durumu (yoksa Active kabul edilir)
+    approvalReasons?: ProductApprovalReason[]; // Onaysız (bekleyen/red) ürünün pazaryeri nedenleri (pazaryerinden bağımsız; yoksa alan yok)
 }
 
 /**

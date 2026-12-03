@@ -19,6 +19,14 @@ export type ProductApprovalStatus = 'approved' | 'pending' | 'rejected';
  */
 export declare function resolveIntegrationStatusFromApproval(approvalStatus?: ProductApprovalStatus): IntegrationStatus;
 /**
+ * Pazaryerinin bir ürünü onaylamama/bekletme nedeni (pazaryerinden bağımsız biçim).
+ * @interface ProductApprovalReason
+ */
+export interface ProductApprovalReason {
+    title: string;
+    description?: string;
+}
+/**
  * Catalog servisi ile entegrasyonlar arasında ürün eşleştirme için kullanılan basitleştirilmiş ürün verisi
  * @interface ProductSyncedData
  */
@@ -34,6 +42,7 @@ export interface ProductSyncedData {
     isFromOurSystem?: boolean;
     variantId?: string;
     approvalStatus?: ProductApprovalStatus;
+    approvalReasons?: ProductApprovalReason[];
 }
 /**
  * @description Entegrasyondan senkronize edilen ürün listesi olayı
