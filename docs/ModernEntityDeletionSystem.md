@@ -205,19 +205,18 @@ Returns resilience information including initialization errors.
 
 ### From Legacy to Modern System
 
-1. **Phase 1**: Deploy modern listeners alongside legacy
-2. **Phase 2**: Enable strategy pattern with `USE_MODERN_ENTITY_DELETION=true`
-3. **Phase 3**: Monitor performance and error rates
-4. **Phase 4**: Deprecate legacy implementation
+The migration is complete. The `USE_MODERN_ENTITY_DELETION` environment flag was removed in the moon repository (commit `582594fe3`, `refactor(entity-deletion): USE_MODERN_ENTITY_DELETION dalını kaldır…`). The modern system is now the only path.
+
+- `EntityDeleted` is registered only with `ModernEntityDeletedListener` in pricing, catalog, products, integration, orders and inventory. Services no longer choose between a legacy and a modern listener at startup.
+- The old listener classes remain in the services only as the `legacyFallback` implementation. An entity without a registered strategy (or whose strategy fails) is handled by `legacyFallback`, as shown in the diagram above.
+- Setting `USE_MODERN_ENTITY_DELETION` has no effect. The variable is not read by any code and was removed from the Kubernetes manifests.
 
 ### Rollback Strategy
 
-If issues occur, disable modern system:
-```bash
-USE_MODERN_ENTITY_DELETION=false
-```
+There is no runtime switch back to the legacy listener. If a problem occurs:
 
-System automatically falls back to legacy implementation.
+1. Check `getHealthStatus()` and `getResilienceStatus()` (see Troubleshooting) to find the entity type and strategy that fail.
+2. Fix or unregister the strategy for that entity type so processing uses `legacyFallback`, or revert the change with a normal deployment rollback.
 
 ## Troubleshooting
 
