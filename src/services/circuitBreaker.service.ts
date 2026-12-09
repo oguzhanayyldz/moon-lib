@@ -1,6 +1,15 @@
 import { CircuitBreakerState, CircuitBreakerConfig, CircuitBreakerMetrics, CircuitBreakerOpenError } from '../common/types/api-client.types';
 import { logger } from './logger.service';
 
+export interface CircuitBreakerExecuteOptions {
+  /**
+   * UC-3793: true dönerse hata KALICI sayılır (yeniden denemek anlamsız: kimlik, doğrulama...): sayaca
+   * eklenmez, devreyi açmaz; ardışık GEÇİCİ hata sayacını da sıfırlamaz (başarı sayılmaz). Verilmezse
+   * davranış değişmez.
+   */
+  isPermanentFailure?: (error: unknown) => boolean;
+}
+
 export class CircuitBreaker {
   private state: CircuitBreakerState = CircuitBreakerState.CLOSED;
   private failureCount: number = 0;
@@ -17,7 +26,7 @@ export class CircuitBreaker {
     private readonly serviceName: string
   ) {}
 
-  async execute<T>(fn: () => Promise<T>): Promise<T> {
+  async execute<T>(fn: () => Promise<T>, options?: CircuitBreakerExecuteOptions): Promise<T> {
     // Check circuit state before execution
     if (this.state === CircuitBreakerState.OPEN) {
       if (this.shouldAttemptReset()) {
@@ -44,7 +53,7 @@ export class CircuitBreaker {
       this.onSuccess();
       return result;
     } catch (error) {
-      this.onFailure(error, slotRound);
+      this.onFailure(error, slotRound, options);
       throw error;
     }
   }
@@ -81,11 +90,11 @@ export class CircuitBreaker {
     this.successCount++;
   }
 
-  private onFailure(error: any, slotRound?: number): void {
+  private onFailure(error: any, slotRound?: number, options?: CircuitBreakerExecuteOptions): void {
     this.lastFailureTime = Date.now();
     
-    // Only count failures for expected error types
-    if (this.isExpectedError(error)) {
+    // Only count failures for expected error types; KALICI hata (UC-3793) sayılmaz.
+    if (this.isExpectedError(error) && !this.isPermanentFailure(error, options)) {
       this.failureCount++;
       
       if (this.state === CircuitBreakerState.HALF_OPEN) {
@@ -107,6 +116,16 @@ export class CircuitBreaker {
       // Math.max is a defensive floor only — the round check already keeps the counter >= 0.
       this.halfOpenCallCount = Math.max(0, this.halfOpenCallCount - 1);
       this.logEvent('Non-counted failure in half-open state, call slot released');
+    }
+  }
+
+  private isPermanentFailure(error: unknown, options?: CircuitBreakerExecuteOptions): boolean {
+    if (!options?.isPermanentFailure) return false;
+    try {
+      return options.isPermanentFailure(error) === true;
+    } catch {
+      // Yüklem patlarsa eski davranış: hata sayılır (devre koruması zayıflamaz).
+      return false;
     }
   }
 
