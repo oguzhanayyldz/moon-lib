@@ -45,6 +45,7 @@ import {
   ApiRetryConfig,
   ApiRequestMetrics,
   ApiRequestTimeoutError,
+  isPermanentApiError,
   RateLimitExceededError,
   ResponseProcessingConfig 
 } from '../common/types/api-client.types';
@@ -126,6 +127,9 @@ export abstract class BaseApiClient implements IApiClient {
   // SOZLESME: bu bir siniflandirma kancasidir. Firlattigi hata cagirana aynen ulasir;
   // yeni bir hata firlatilirsa orijinal axios hatasi `cause` olarak zincirlenir.
   // Firlatmazsa orijinal hata firlatilir.
+  // YAN ETKISIZ OLMALI (UC-3793 B3): kanca ayni ham hata icin istek yolunda bir kez calisir, ancak
+  // deadline asiminda (zaman asimi yolu) ikinci kez de calisabilir. Sayac artirma, bildirim gonderme,
+  // kayit yazma gibi yan etki icermemeli; yalniz hatayi siniflandirip tipli hata firlatmalidir.
   protected handleCustomError?(error: AxiosError): void;
 
   // Issue #595: bazi entegrasyonlarda (ornegin Hepsiburada) hiz siniri asimi da 401/403
@@ -317,6 +321,15 @@ export abstract class BaseApiClient implements IApiClient {
       integrationName: this.integrationName
     });
 
+    // UC-3793: ham hata -> handleCustomError sonucu; ayni ham hata icin kanca bir kez calisir.
+    let classified: { raw: unknown; result: unknown } | undefined;
+    const classify = (rawError: unknown): unknown => {
+      if (!classified || classified.raw !== rawError) {
+        classified = { raw: rawError, result: this.classifyCustomError(rawError) };
+      }
+      return classified.result;
+    };
+
     try {
       // Rate limiting check (unless skipped)
       if (!finalConfig.skipRateLimit) {
@@ -332,8 +345,11 @@ export abstract class BaseApiClient implements IApiClient {
       const response = await this.queue.add(() =>
         this.runWithDeadline(abortController, this.resolveDeadlineMs(finalConfig), async () => {
           if (!finalConfig.skipCircuitBreaker) {
-            return this.getCircuitBreaker(operationType).execute(() =>
-              this.executeRequest<T>(executionConfig, abortController.signal)
+            // UC-3793: handleCustomError breaker'in DISINDA calisir; kalici siniflandirilan hata devreyi
+            // acmasin diye ayni siniflandirma breaker'a yuklemle bildirilir (sonuc onbelleklenir, kanca tek kez calisir).
+            return this.getCircuitBreaker(operationType).execute(
+              () => this.executeRequest<T>(executionConfig, abortController.signal),
+              { isPermanentFailure: (rawError) => isPermanentApiError(classify(rawError)) }
             );
           } else {
             return this.executeRequest<T>(executionConfig, abortController.signal);
@@ -510,25 +526,7 @@ export abstract class BaseApiClient implements IApiClient {
       // hata cagirana ULASMALIDIR. Eskiden burada yutuluyordu; entegrasyonlarin hata
       // taksonomisi (ornegin HepsiJetApiError) olu kalir ve basarisiz her istek sahte bir
       // "Custom error handler failed" warn'i uretirdi.
-      let errorToThrow: unknown = error;
-      if (this.handleCustomError) {
-        try {
-          this.handleCustomError(error as AxiosError);
-        } catch (customErrorHandlingError: any) {
-          // Kanca orijinal hatayi yeniden firlattiysa zincir yok (kendini cause yapmaz).
-          // `cause` ES2022 lib'inde tanimli; bu paketin target'i daha eski oldugu icin
-          // tsconfig'e dokunmadan yapisal bir tip uzerinden erisiyoruz.
-          const chainable = customErrorHandlingError as { cause?: unknown };
-          if (
-            customErrorHandlingError !== error &&
-            customErrorHandlingError instanceof Error &&
-            chainable.cause === undefined
-          ) {
-            chainable.cause = error;
-          }
-          errorToThrow = customErrorHandlingError;
-        }
-      }
+      const errorToThrow = classify(error);
 
       logger.error('API request failed', {
         method: requestConfig.method,
@@ -541,6 +539,33 @@ export abstract class BaseApiClient implements IApiClient {
 
       throw errorToThrow;
     }
+  }
+
+  /**
+   * handleCustomError siniflandirmasi: kancanin firlattigi hatayi dondurur (orijinal axios hatasi `cause`
+   * olarak zincirlenir); kanca yoksa ya da firlatmazsa orijinal hatayi dondurur.
+   */
+  private classifyCustomError(error: unknown): unknown {
+    if (!this.handleCustomError) {
+      return error;
+    }
+    try {
+      this.handleCustomError(error as AxiosError);
+    } catch (customErrorHandlingError: any) {
+      // Kanca orijinal hatayi yeniden firlattiysa zincir yok (kendini cause yapmaz).
+      // `cause` ES2022 lib'inde tanimli; bu paketin target'i daha eski oldugu icin
+      // tsconfig'e dokunmadan yapisal bir tip uzerinden erisiyoruz.
+      const chainable = customErrorHandlingError as { cause?: unknown };
+      if (
+        customErrorHandlingError !== error &&
+        customErrorHandlingError instanceof Error &&
+        chainable.cause === undefined
+      ) {
+        chainable.cause = error;
+      }
+      return customErrorHandlingError;
+    }
+    return error;
   }
 
   /**

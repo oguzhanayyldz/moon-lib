@@ -374,6 +374,31 @@ app.get('/health', (req, res) => {
 });
 ```
 
+## 🚫 Kalıcı Hata Devreyi Açmaz (UC-3793)
+
+`handleCustomError` kancası breaker'ın dışında çalışır; breaker ham axios hatasını görür ve her 5xx'i sayar.
+Yeniden denemenin anlamsız olduğu **kalıcı** hatalar (kimlik, yetki, doğrulama, SOAP Fault) HTTP 500 ile
+dönse bile devreyi açmamalıdır. Kanca fırlattığı hataya `isPermanentError = true` koyarsa o hata sayaca
+eklenmez (başarı da sayılmaz: ardışık GEÇİCİ hata sayacı sıfırlanmaz).
+
+```typescript
+class MyPermanentError extends Error {
+  readonly isPermanentError = true;
+}
+
+protected handleCustomError(error: AxiosError): void {
+  if (isKnownPermanentFault(error.response?.data)) {
+    throw new MyPermanentError('...');
+  }
+}
+```
+
+- Geriye dönük uyumlu: işaretsiz tipli hata, kanca yokluğu ve geçici hatalar (ağ, 5xx, zaman aşımı) eskisi gibi sayılır.
+- Kanca her hatada tek kez çalışır; sonucu breaker'a yüklemle (`execute(fn, { isPermanentFailure })`) bildirilir.
+- Hangi hatanın kalıcı olduğuna entegrasyon karar verir; emin değilse işaretlemez (devre koruması korunur).
+
+---
+
 ---
 
 **Versiyon**: 1.0.0  
