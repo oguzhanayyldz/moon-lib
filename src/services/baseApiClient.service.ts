@@ -127,6 +127,9 @@ export abstract class BaseApiClient implements IApiClient {
   // SOZLESME: bu bir siniflandirma kancasidir. Firlattigi hata cagirana aynen ulasir;
   // yeni bir hata firlatilirsa orijinal axios hatasi `cause` olarak zincirlenir.
   // Firlatmazsa orijinal hata firlatilir.
+  // YAN ETKISIZ OLMALI (UC-3793 B3): kanca ayni ham hata icin istek yolunda bir kez calisir, ancak
+  // deadline asiminda (zaman asimi yolu) ikinci kez de calisabilir. Sayac artirma, bildirim gonderme,
+  // kayit yazma gibi yan etki icermemeli; yalniz hatayi siniflandirip tipli hata firlatmalidir.
   protected handleCustomError?(error: AxiosError): void;
 
   // Issue #595: bazi entegrasyonlarda (ornegin Hepsiburada) hiz siniri asimi da 401/403

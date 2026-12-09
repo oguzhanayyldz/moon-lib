@@ -2,3 +2,5 @@ node_modules
 tsconfig.tsbuildinfo
 tsconfig.test.tsbuildinfo
 .DS_Store
+# watchman tanılama çerezleri
+.watchman-cookie-*

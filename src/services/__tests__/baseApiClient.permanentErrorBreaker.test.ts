@@ -182,4 +182,40 @@ describe('CircuitBreaker.execute — isPermanentFailure yuklemi (UC-3793)', () =
         await expect(cb.execute(() => Promise.reject(err500()))).rejects.toBeDefined();
         expect(cb.getCurrentState()).toBe(CircuitBreakerState.OPEN);
     });
+
+    it('B1: HALF_OPEN\'da kalici hata sayilmaz, deneme slotu iade edilir, devre HALF_OPEN kalir', async () => {
+        const halfOpenCfg: any = { ...cfg, halfOpenMaxCalls: 1 };
+        const cb = new CircuitBreaker(halfOpenCfg, 'svc');
+        const realNow = Date.now();
+        const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(realNow);
+        for (let i = 0; i < 2; i++) {
+            await expect(cb.execute(() => Promise.reject(err500()))).rejects.toBeDefined();
+        }
+        expect(cb.getCurrentState()).toBe(CircuitBreakerState.OPEN);
+        expect(cb.getMetrics().failures).toBe(2);
+
+        // resetTimeout doldu: sonraki cagri HALF_OPEN'a gecirir
+        nowSpy.mockReturnValue(realNow + 61000);
+        const permanent = err500();
+        await expect(cb.execute(() => Promise.reject(permanent), { isPermanentFailure: () => true })).rejects.toBe(permanent);
+
+        // devre ne kapandi ne yeniden acildi; sayac degismedi (basari da hata da sayilmadi)
+        expect(cb.getCurrentState()).toBe(CircuitBreakerState.HALF_OPEN);
+        expect(cb.getMetrics().failures).toBe(2);
+        expect(cb.getMetrics().successes).toBe(0);
+
+        // slot iade edildi (halfOpenMaxCalls=1): sonraki cagri CircuitBreakerOpenError ile reddedilmez
+        await expect(cb.execute(() => Promise.resolve('ok'))).resolves.toBe('ok');
+        expect(cb.getCurrentState()).toBe(CircuitBreakerState.CLOSED);
+    });
+
+    it('B2: yuklem (isPermanentFailure) patlarsa hata SAYILIR (devre korumasi zayiflamaz)', async () => {
+        const cb = new CircuitBreaker(cfg, 'svc');
+        const throwing = () => { throw new Error('yuklem patladi'); };
+        for (let i = 0; i < 2; i++) {
+            await expect(cb.execute(() => Promise.reject(err500()), { isPermanentFailure: throwing })).rejects.toBeDefined();
+        }
+        expect(cb.getMetrics().failures).toBe(2);
+        expect(cb.getCurrentState()).toBe(CircuitBreakerState.OPEN);
+    });
 });
