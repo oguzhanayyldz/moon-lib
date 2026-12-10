@@ -2,10 +2,10 @@
 # Built once, used by all services as moon-lib-builder stage
 # dist/ is pre-built in the repo, only need dependency install for runtime node_modules
 
-FROM node:18-alpine
+FROM node:24-alpine
 
 # pnpm surumu package.json'daki `packageManager` pini ve 30 servisin Dockerfile'lari ile AYNI.
-# (Corepack yerine acik surum: node:18-alpine ile uyumlu son 10.x)
+# (Corepack yerine acik surum: node:24-alpine ile uyumlu son 10.x)
 RUN npm i -g pnpm@10.34.5
 
 WORKDIR /moon-lib
