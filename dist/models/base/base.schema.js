@@ -244,22 +244,14 @@ function createBaseSchema(schemaDefinition = {}, options = {}) {
             versionTrackingConfig: options.versionTrackingConfig
         });
         const publishVersionEvent = (doc, Model) => __awaiter(this, void 0, void 0, function* () {
-            var _a, _b, _c, _d, _e, _f;
+            var _a, _b, _c, _d;
             const { entityType, serviceName, includeMetadata, parentField, parentEntityType } = options.versionTrackingConfig;
             const docId = doc.id || ((_a = doc._id) === null || _a === void 0 ? void 0 : _a.toString());
             try {
                 const previousVersion = doc.version - 1;
                 // Parent entity bilgisini çıkar (child entity ise)
-                let parentEntity;
-                if (parentField && parentEntityType && doc[parentField]) {
-                    const parentId = ((_c = (_b = doc[parentField]) === null || _b === void 0 ? void 0 : _b.toString) === null || _c === void 0 ? void 0 : _c.call(_b)) || doc[parentField];
-                    if (parentId) {
-                        parentEntity = {
-                            entityType: parentEntityType,
-                            entityId: parentId
-                        };
-                    }
-                }
+                // (UC-3922: açık yollar — publishVersionEvent/updateWithRetry — ile ortak kural)
+                const parentEntity = (0, versionEventOutbox_util_1.resolveParentEntity)({ parentField, parentEntityType }, doc);
                 // Outbox model'ini al
                 const Outbox = Model.db.model('Outbox');
                 // EntityVersionUpdated event'ini Outbox'a ekle; bekleyen satır varsa onunla birleşir (UC-984)
@@ -270,12 +262,12 @@ function createBaseSchema(schemaDefinition = {}, options = {}) {
                     version: doc.version,
                     previousVersion,
                     timestamp: new Date(),
-                    userId: ((_e = (_d = doc.user) === null || _d === void 0 ? void 0 : _d.toString) === null || _e === void 0 ? void 0 : _e.call(_d)) || doc.user,
+                    userId: ((_c = (_b = doc.user) === null || _b === void 0 ? void 0 : _b.toString) === null || _c === void 0 ? void 0 : _c.call(_b)) || doc.user,
                     metadata: includeMetadata ? {
                         modelName: Model.modelName
                     } : undefined,
                     parentEntity // Parent entity bilgisi
-                }, (_f = doc.$session()) !== null && _f !== void 0 ? _f : undefined); // transaction içi kayıt: EVU aynı transaction'da yazılır, abort'ta hayalet satır kalmaz
+                }, (_d = doc.$session()) !== null && _d !== void 0 ? _d : undefined); // transaction içi kayıt: EVU aynı transaction'da yazılır, abort'ta hayalet satır kalmaz
             }
             catch (error) {
                 logger_service_1.logger.error(`❌ [VERSION-TRACKING-ERROR] Publish failed for ${entityType}/${docId}: ${error instanceof Error ? error.message : String(error)}`);

@@ -1,4 +1,5 @@
 import type { ClientSession, Model } from 'mongoose';
+import type { EntityType } from '../common/types/entity.types';
 /**
  * EntityVersionUpdated outbox yazımı — birleştirme (coalescing), UC-984 madde 8.
  *
@@ -24,6 +25,20 @@ export interface VersionEventPayload {
     userId?: string;
     [key: string]: unknown;
 }
+/** EVU `parentEntity` alanı: alt varlığın üst varlığı (sync tombstone/alt EVU elemesi bunu okur). */
+export interface VersionEventParentEntity {
+    entityType: EntityType;
+    entityId: string;
+}
+/**
+ * Alt varlığın `parentEntity`'sini versionTrackingConfig'ten türetir (UC-3922).
+ * post('save') kancası ve açık yollar (publishVersionEvent / updateWithRetry / applyVersionedUpdate) AYNI kuralı kullanır:
+ * `parentField && parentEntityType && doc[parentField]`. Biri eksikse `undefined` (alan payload'a hiç girmez).
+ */
+export declare function resolveParentEntity(config: {
+    parentField?: string;
+    parentEntityType?: EntityType;
+} | undefined, doc: any): VersionEventParentEntity | undefined;
 /** Aynı varlığın sürüm olaylarını gruplayan anahtar (yazımda ve gönderimde aynı). */
 export declare function versionEventKey(payload: Partial<VersionEventPayload> | undefined): string;
 /**
