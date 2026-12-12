@@ -29,11 +29,12 @@ export abstract class Listener<T extends Event> {
     }
 
     // UC-3860: stop() durumu. Adlar bilerek özgün: servis alt sınıfları `subscription`, `draining`, `inFlight`,
-    // `drainPromise` gibi adları zaten kullanıyor (UC-2090 sarmalı); aynı adlı private üye tip çakışması doğurur.
+    // `drainPromise`, `idleWaiters` gibi adları zaten kullanıyor (UC-2090 sarmalı: Trendyol `idleWaiters`); aynı adlı private
+    // üye TS2415 doğurur (INC-204 ENGEL). Tabandaki her ad bu yüzden `stop` önekli/özgün; kilidi baseListener.stop testi tutar.
     private activeSubscription: Subscription | null = null;
     private stopRequested = false;
     private pendingHandlers = 0;
-    private idleWaiters: Array<() => void> = [];
+    private stopIdleWaiters: Array<() => void> = [];
     private stopPromise: Promise<ListenerStopResult> | null = null;
 
     listen() {
@@ -43,6 +44,12 @@ export abstract class Listener<T extends Event> {
             this.subscriptionOptions()
         );
         this.activeSubscription = subscription;
+
+        // INC-204 (ORTA): node-nats-streaming close/unsubscribe'ın sunucu hata yanıtını async geri çağrıda 'error' olayı olarak
+        // yayar; dinleyici yoksa yakalanmamış istisnaya döner ve SIGTERM kapanışı yarıda kalır. Yalnız loglanır (davranış değişmez).
+        subscription.on('error', (error: unknown) => {
+            logger.error(`Subscription error in ${this.constructor.name} for ${this.subject}`, { error: error instanceof Error ? error.message : String(error) });
+        });
 
         subscription.on('message', (msg: Message) => {
             // UC-3860: stop() sonrası gelen mesaj işlenmez ve ack'lenmez; abonelik kapanınca NATS başka üyeye/yeniden teslim eder.
@@ -72,8 +79,8 @@ export abstract class Listener<T extends Event> {
     private handlerSettled() {
         this.pendingHandlers--;
         if (this.pendingHandlers === 0) {
-            const waiters = this.idleWaiters;
-            this.idleWaiters = [];
+            const waiters = this.stopIdleWaiters;
+            this.stopIdleWaiters = [];
             waiters.forEach(wake => wake());
         }
     }
@@ -97,7 +104,7 @@ export abstract class Listener<T extends Event> {
                 await new Promise<void>(resolve => {
                     const timer = setTimeout(resolve, timeoutMs);
                     timer.unref?.();
-                    this.idleWaiters.push(() => { clearTimeout(timer); resolve(); });
+                    this.stopIdleWaiters.push(() => { clearTimeout(timer); resolve(); });
                 });
             }
             const result: ListenerStopResult = { drained: this.pendingHandlers === 0, inFlight: this.pendingHandlers };

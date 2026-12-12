@@ -116,6 +116,46 @@ describe('Listener.stop (UC-3860)', () => {
         await expect(listener.stop()).resolves.toEqual({ drained: true, inFlight: 0 });
     });
 
+    // INC-204 (DÜŞÜK, mutasyon c): reddeden işleyici sayacı düşürmeli; yoksa stop() süre dolana dek bekler ve drained=false döner
+    it('reddeden işleyici sayacı düşürür: stop() beklemeden drained=true döner', async () => {
+        const { listener, subscription, message } = harness(() => Promise.reject(new Error('simüle: işleyici reddetti')));
+        listener.listen();
+        subscription.emit('message', message('boom'));
+        await flush();
+
+        const result = await listener.stop(5_000);
+
+        expect(result).toEqual({ drained: true, inFlight: 0 });
+    });
+
+    // INC-204 (ORTA): abonelik 'error' olayı dinleyicisiz yakalanmamış istisna olur ve kapanışı yarıda keser
+    it("abonelik 'error' olayı yakalanır (istisna fırlatmaz) ve loglanır", async () => {
+        const { listener, subscription } = harness(jest.fn());
+        listener.listen();
+
+        expect(subscription.listenerCount('error')).toBeGreaterThan(0);
+        expect(() => subscription.emit('error', new Error('simüle: close yanıtı hata'))).not.toThrow();
+        await listener.stop();
+    });
+
+    // INC-204 (ENGEL): moon Trendyol dinleyicisi aynı adlı private alanlar taşıyor (UC-2090). Taban adı çakışırsa bu dosya TS2415 ile
+    // DERLENMEZ (ts-jest tip denetler) → test kırmızı. Alan adları trendyolCommand.listener.ts:190-194'ten birebir.
+    it('moon alt sınıflarının private alan adlarıyla çakışmaz (derleme zamanı kilidi)', () => {
+        class TrendyolShapeListener extends Listener<TestEvent> {
+            subject: Subjects.OrderCreated = Subjects.OrderCreated;
+            queueGroupName = 'uc3860-shape';
+            private subscription: { close: () => void } | null = null;
+            private draining = false;
+            private inFlight = 0;
+            private idleWaiters: Array<() => void> = [];
+            private drainPromise: Promise<unknown> | null = null;
+            onMessage() { return [this.subscription, this.draining, this.inFlight, this.idleWaiters, this.drainPromise]; }
+        }
+        const { listener } = harness(jest.fn());
+        expect(new TrendyolShapeListener({} as Stan)).toBeInstanceOf(Listener);
+        expect(listener).toBeInstanceOf(Listener);
+    });
+
     it('geriye uyumlu: stop() çağrılmayan listener mesajı eskisi gibi işler', async () => {
         const seen: string[] = [];
         const { listener, subscription, message } = harness((data) => { seen.push(data.id); });

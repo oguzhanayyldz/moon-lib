@@ -18,6 +18,10 @@ Sıra moon-lib'de değil, servisin `gracefulShutdown`'ındadır (RV2426-4); orad
 
 ## Geriye uyumluluk
 
-`stop()` çağırmayan mevcut `listen()` kullanıcıları değişmeden çalışır. Taban sınıfın iç alanları (`activeSubscription`, `stopRequested`, `pendingHandlers`, `idleWaiters`, `stopPromise`) servis alt sınıflarının `subscription/draining/inFlight/drainPromise` alanlarıyla çakışmayacak adlarla seçildi. `drain()` BİLEREK eklenmedi: Trendyol `drain(timeoutMs): Promise<CommandDrainResult>` tanımlıyor, aynı adlı taban metot imza çakışması yaratırdı.
+`stop()` çağırmayan mevcut `listen()` kullanıcıları değişmeden çalışır. Taban sınıfın iç alanları (`activeSubscription`, `stopRequested`, `pendingHandlers`, `stopIdleWaiters`, `stopPromise`) servis alt sınıflarının `subscription/draining/inFlight/idleWaiters/drainPromise` alanlarıyla çakışmayacak adlarla seçildi. (İlk sürümde taban `idleWaiters` kullanıyordu ve Trendyol'un aynı adlı private alanıyla TS2415 veriyordu; INC-204'te `stopIdleWaiters`'a çevrildi. Çakışmayı `baseListener.stop.uc3860.test.ts` içindeki Trendyol-şekilli alt sınıf derleme zamanında kilitler.)
+
+Abonelik `'error'` olayı `listen()` içinde dinlenir ve loglanır: node-nats-streaming close/unsubscribe sunucu hata yanıtını async olarak bu olayla yayar, dinleyici yoksa yakalanmamış istisna kapanışı keserdi.
+
+**Sınırlar (bilinen, bilerek korunmadı):** `stop()` sonrası aynı örnekte `listen()` çağrılırsa `stopRequested` true kaldığı için yeni abonelik her mesajı ack'siz düşürür; `listen()` iki kez çağrılırsa ilk abonelik kapatılmadan üzerine yazılır. Dinleyici örneği tek `listen()` + tek `stop()` ömrü için tasarlandı; yeniden başlatma gerekiyorsa yeni örnek oluşturun. `drain()` BİLEREK eklenmedi: Trendyol `drain(timeoutMs): Promise<CommandDrainResult>` tanımlıyor, aynı adlı taban metot imza çakışması yaratırdı.
 
 Test: `src/__tests__/baseListener.stop.uc3860.test.ts` (sahte/bellek içi abonelik, NATS'a bağlanmaz).
