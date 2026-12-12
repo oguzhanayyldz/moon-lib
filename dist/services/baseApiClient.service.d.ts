@@ -70,6 +70,11 @@ export declare abstract class BaseApiClient implements IApiClient {
     protected getGraphQLEndpoint?(): string;
     protected makeRequest<T>(requestConfig: RequestConfig): Promise<T>;
     /**
+     * handleCustomError siniflandirmasi: kancanin firlattigi hatayi dondurur (orijinal axios hatasi `cause`
+     * olarak zincirlenir); kanca yoksa ya da firlatmazsa orijinal hatayi dondurur.
+     */
+    private classifyCustomError;
+    /**
      * Deadline for one call: `queue.timeout`, extended to the call's own `timeout` when that
      * is longer (e.g. 60 s product uploads on a client whose queue timeout is 30 s). Without
      * the extension those uploads would be cut at the queue timeout and could never finish.
