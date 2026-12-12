@@ -296,7 +296,9 @@ class OptimisticLockingUtil {
             metadata: {
                 modelName: Model.modelName,
                 source
-            }
+            },
+            // UC-3922: post('save') kancasıyla AYNI kural (alt varlıkta üst varlık; tombstone/alt EVU elemesi sync'te buna bakar)
+            parentEntity: (0, versionEventOutbox_util_1.resolveParentEntity)(versionTrackingConfig, doc)
         }, session);
         return true;
     }

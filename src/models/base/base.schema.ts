@@ -8,7 +8,7 @@ import { Subjects } from '../../common/events';
 import { logger } from '../../services/logger.service';
 import { EventMetrics } from '../../metrics/EventMetrics';
 import type { EntityDeletedReason } from '../../common/events/entity-deleted-event';
-import { writeVersionEventToOutbox } from '../../utils/versionEventOutbox.util';
+import { writeVersionEventToOutbox, resolveParentEntity } from '../../utils/versionEventOutbox.util';
 
 // ✅ Global Map: Model isimlerine göre version tracking config saklama
 // Schema veya Model'e custom property eklemek çalışmadığı için global Map kullanıyoruz
@@ -332,16 +332,8 @@ export function createBaseSchema(
                 const previousVersion = doc.version - 1;
 
                 // Parent entity bilgisini çıkar (child entity ise)
-                let parentEntity: { entityType: EntityType; entityId: string } | undefined;
-                if (parentField && parentEntityType && doc[parentField]) {
-                    const parentId = doc[parentField]?.toString?.() || doc[parentField];
-                    if (parentId) {
-                        parentEntity = {
-                            entityType: parentEntityType,
-                            entityId: parentId
-                        };
-                    }
-                }
+                // (UC-3922: açık yollar — publishVersionEvent/updateWithRetry — ile ortak kural)
+                const parentEntity = resolveParentEntity({ parentField, parentEntityType }, doc);
 
                 // Outbox model'ini al
                 const Outbox = Model.db.model('Outbox');

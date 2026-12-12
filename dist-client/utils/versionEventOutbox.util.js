@@ -9,10 +9,24 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.resolveParentEntity = resolveParentEntity;
 exports.versionEventKey = versionEventKey;
 exports.writeVersionEventToOutbox = writeVersionEventToOutbox;
 const subjects_1 = require("../common/events/subjects");
 const EventMetrics_1 = require("../metrics/EventMetrics");
+/**
+ * Alt varlığın `parentEntity`'sini versionTrackingConfig'ten türetir (UC-3922).
+ * post('save') kancası ve açık yollar (publishVersionEvent / updateWithRetry / applyVersionedUpdate) AYNI kuralı kullanır:
+ * `parentField && parentEntityType && doc[parentField]`. Biri eksikse `undefined` (alan payload'a hiç girmez).
+ */
+function resolveParentEntity(config, doc) {
+    var _a, _b;
+    const { parentField, parentEntityType } = config !== null && config !== void 0 ? config : {};
+    if (!parentField || !parentEntityType || !(doc === null || doc === void 0 ? void 0 : doc[parentField]))
+        return undefined;
+    const parentId = ((_b = (_a = doc[parentField]) === null || _a === void 0 ? void 0 : _a.toString) === null || _b === void 0 ? void 0 : _b.call(_a)) || doc[parentField];
+    return parentId ? { entityType: parentEntityType, entityId: parentId } : undefined;
+}
 /** Aynı varlığın sürüm olaylarını gruplayan anahtar (yazımda ve gönderimde aynı). */
 function versionEventKey(payload) {
     var _a;
