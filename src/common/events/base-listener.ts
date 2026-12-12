@@ -1,6 +1,12 @@
-import { Message, Stan } from 'node-nats-streaming';
+import { Message, Stan, Subscription } from 'node-nats-streaming';
 import { Event } from './event.interface';
 import { logger } from '../../services/logger.service';
+
+/** UC-3860: Listener.stop() sonucu. drained=false ise süre doldu ve `inFlight` işleyici beklenmeden kesildi. */
+export interface ListenerStopResult {
+    drained: boolean;
+    inFlight: number;
+}
 
 export abstract class Listener<T extends Event> {
     abstract subject: T['subject'];
@@ -22,14 +28,28 @@ export abstract class Listener<T extends Event> {
             .setDurableName(this.queueGroupName);
     }
 
+    // UC-3860: stop() durumu. Adlar bilerek özgün: servis alt sınıfları `subscription`, `draining`, `inFlight`,
+    // `drainPromise` gibi adları zaten kullanıyor (UC-2090 sarmalı); aynı adlı private üye tip çakışması doğurur.
+    private activeSubscription: Subscription | null = null;
+    private stopRequested = false;
+    private pendingHandlers = 0;
+    private idleWaiters: Array<() => void> = [];
+    private stopPromise: Promise<ListenerStopResult> | null = null;
+
     listen() {
         const subscription = this.client.subscribe(
             this.subject,
             this.queueGroupName,
             this.subscriptionOptions()
         );
+        this.activeSubscription = subscription;
 
         subscription.on('message', (msg: Message) => {
+            // UC-3860: stop() sonrası gelen mesaj işlenmez ve ack'lenmez; abonelik kapanınca NATS başka üyeye/yeniden teslim eder.
+            if (this.stopRequested) {
+                logger.warn(`Message received after stop() in ${this.constructor.name} for ${this.subject}, not processed (NATS will redeliver)`);
+                return;
+            }
             // Hata yakalanmazsa olay döngüsüne (ayrıştırma) ya da unhandledRejection'a (async onMessage) düşer:
             // servisler çöker ya da kapanır (UC-835). Mesaj ack'lenmez, NATS yeniden teslim eder.
             let result: unknown;
@@ -41,9 +61,71 @@ export abstract class Listener<T extends Event> {
                 return;
             }
             if (result instanceof Promise) {
-                result.catch(error => this.logUnhandledError(msg, error));
+                this.pendingHandlers++;
+                result
+                    .catch(error => this.logUnhandledError(msg, error))
+                    .finally(() => this.handlerSettled());
             }
         })
+    }
+
+    private handlerSettled() {
+        this.pendingHandlers--;
+        if (this.pendingHandlers === 0) {
+            const waiters = this.idleWaiters;
+            this.idleWaiters = [];
+            waiters.forEach(wake => wake());
+        }
+    }
+
+    /**
+     * UC-3860: kalıcı kapanış API'si (SIGTERM drain). Sırası:
+     * 1) yeni mesaj işlemeyi keser (sonradan gelen ack'siz kalır, NATS yeniden teslim eder);
+     * 2) süren (async) işleyicileri en çok `timeoutMs` bekler: işin kendi ack'i gidebilsin;
+     * 3) aboneliği EN SON kapatır. node-nats-streaming'de `Subscription.close()` hemen "kapalı" sayılır ve kapalı
+     *    abonelikte `msg.ack()` sessizce düşer (RV2426-1), bu yüzden kapatma beklemenin ardından gelir.
+     * Süre dolarsa süren işi beklemeden döner (`drained: false`); kilit TTL'i ve yeniden teslim devralır.
+     * Tekrar çağrı aynı sözü döner. `listen()` çağrılmadıysa hemen çözülür. Bağlantıyı KAPATMAZ (çağıran kapatır).
+     * Senkron onMessage'ler zaten dönüşte biter, yalnız Promise dönen işleyiciler sayılır.
+     */
+    stop(timeoutMs: number = 30_000): Promise<ListenerStopResult> {
+        if (this.stopPromise) return this.stopPromise;
+        this.stopRequested = true;
+        this.stopPromise = (async () => {
+            if (this.pendingHandlers > 0) {
+                logger.info(`Stopping ${this.constructor.name}: waiting for in-flight handlers`, { inFlight: this.pendingHandlers, timeoutMs });
+                await new Promise<void>(resolve => {
+                    const timer = setTimeout(resolve, timeoutMs);
+                    timer.unref?.();
+                    this.idleWaiters.push(() => { clearTimeout(timer); resolve(); });
+                });
+            }
+            const result: ListenerStopResult = { drained: this.pendingHandlers === 0, inFlight: this.pendingHandlers };
+            if (!result.drained) {
+                logger.error(`Stop timeout in ${this.constructor.name}: in-flight handlers will be cut (redelivery takes over)`, result);
+            }
+            await this.closeActiveSubscription();
+            return result;
+        })();
+        return this.stopPromise;
+    }
+
+    /** stan close() geri çağrı almaz: 'closed' olayı beklenir, 2 sn yedek zamanlayıcıyla. */
+    private closeActiveSubscription(): Promise<void> {
+        return new Promise<void>(resolve => {
+            const sub = this.activeSubscription;
+            if (!sub) return resolve();
+            const timer = setTimeout(resolve, 2_000);
+            timer.unref?.();
+            const done = () => { clearTimeout(timer); resolve(); };
+            try {
+                sub.once('closed', done);
+                sub.close();
+            } catch (error) {
+                logger.warn(`Subscription close failed during stop() in ${this.constructor.name}`, { error: error instanceof Error ? error.message : String(error) });
+                done();
+            }
+        });
     }
 
     private logUnhandledError(msg: Message, error: unknown) {
