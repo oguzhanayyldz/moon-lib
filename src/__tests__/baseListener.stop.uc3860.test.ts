@@ -132,6 +132,7 @@ describe('Listener.stop (UC-3860)', () => {
     it("abonelik 'error' olayı yakalanır (istisna fırlatmaz) ve loglanır", async () => {
         const { listener, subscription } = harness(jest.fn());
         listener.listen();
+        subscription.emit('ready'); // UC-4570: 'ready' öncesi hata kurulum hatasıdır (fatal); bu test ready sonrası yolu kilitler
 
         expect(subscription.listenerCount('error')).toBeGreaterThan(0);
         expect(() => subscription.emit('error', new Error('simüle: close yanıtı hata'))).not.toThrow();

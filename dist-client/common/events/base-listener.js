@@ -22,6 +22,8 @@ class Listener {
         this.pendingHandlers = 0;
         this.stopIdleWaiters = [];
         this.stopPromise = null;
+        // UC-4570: sunucu abonelik isteğini onayladı mı ('ready'). Ad bilerek özgün (TS2415 çakışma kuralı, yukarıya bak).
+        this.setupConfirmed = false;
         this.client = client;
     }
     subscriptionOptions() {
@@ -35,10 +37,27 @@ class Listener {
     listen() {
         const subscription = this.client.subscribe(this.subject, this.queueGroupName, this.subscriptionOptions());
         this.activeSubscription = subscription;
+        // `on` (once değil): servis/kütüphane testlerindeki sahte abonelikler yalnız on() sunar.
+        subscription.on('ready', () => { this.setupConfirmed = true; });
         // INC-204 (ORTA): node-nats-streaming close/unsubscribe'ın sunucu hata yanıtını async geri çağrıda 'error' olayı olarak
-        // yayar; dinleyici yoksa yakalanmamış istisnaya döner ve SIGTERM kapanışı yarıda kalır. Yalnız loglanır (davranış değişmez).
+        // yayar; dinleyici yoksa yakalanmamış istisnaya döner ve SIGTERM kapanışı yarıda kalır. Kapanış hatası yalnız loglanır.
+        // UC-4570 (INC-2707 B1): ama 'error' her zaman kapanış hatası değildir (stan.js 0.3.2):
+        //  - 'ready'den ÖNCE (subscribe: geçersiz konu, bağlantı kapalı, istek hatası, sunucu hata yanıtı → inbox kaldırılır):
+        //    abonelik kalıcı ölüdür, yeniden kurma yolu yoktur. Yalnız loglanırsa pod sağlıklı görünür, mesaj sessizce işlenmez.
+        //    Bu yüzden #204 öncesi davranışa dönülür: hata süreç düzeyine taşınır (çekirdek servislerde uncaughtException →
+        //    gracefulShutdown, entegrasyonlarda çökme; pod yeniden başlar, abonelik yeniden kurulur).
+        //  - stop() sonrası: kapanış hatası, yalnız loglanır.
+        //  - 'ready'den sonra, stop() yokken (processMsg ayrıştırma hatası): mesaj oluşmadı, ack yok, NATS yeniden teslim eder;
+        //    her bozuk mesajda pod döngüsü olmasın diye yalnız loglanır.
         subscription.on('error', (error) => {
-            logger_service_1.logger.error(`Subscription error in ${this.constructor.name} for ${this.subject}`, { error: error instanceof Error ? error.message : String(error) });
+            const message = error instanceof Error ? error.message : String(error);
+            logger_service_1.logger.error(`Subscription error in ${this.constructor.name} for ${this.subject}`, { error: message });
+            if (this.stopRequested || this.setupConfirmed)
+                return;
+            // nextTick: 'error' emit çağrısının içinden değil, çağıran akıştan bağımsız yakalanmamış istisna olarak yükselsin.
+            const fatal = new Error(`Subscription setup failed in ${this.constructor.name} for ${this.subject}: ${message}`);
+            fatal.cause = error;
+            process.nextTick(() => { throw fatal; });
         });
         subscription.on('message', (msg) => {
             // UC-3860: stop() sonrası gelen mesaj işlenmez ve ack'lenmez; abonelik kapanınca NATS başka üyeye/yeniden teslim eder.
