@@ -18,6 +18,7 @@ export declare abstract class Listener<T extends Event> {
     private pendingHandlers;
     private stopIdleWaiters;
     private stopPromise;
+    private setupConfirmed;
     listen(): void;
     private handlerSettled;
     /**
