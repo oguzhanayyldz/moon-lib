@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RateLimitExceededError = exports.ApiRequestTimeoutError = exports.CircuitBreakerOpenError = exports.BaseApiError = exports.CircuitBreakerState = void 0;
+exports.isPermanentApiError = isPermanentApiError;
 var CircuitBreakerState;
 (function (CircuitBreakerState) {
     CircuitBreakerState["CLOSED"] = "CLOSED";
@@ -60,4 +61,7 @@ class RateLimitExceededError extends BaseApiError {
     }
 }
 exports.RateLimitExceededError = RateLimitExceededError;
+function isPermanentApiError(error) {
+    return typeof error === 'object' && error !== null && error.isPermanentError === true;
+}
 //# sourceMappingURL=api-client.types.js.map

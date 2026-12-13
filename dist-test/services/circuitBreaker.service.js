@@ -15,7 +15,7 @@ class CircuitBreaker {
         // so a call that finishes after its round ended cannot give a slot back to a later round.
         this.halfOpenRound = 0;
     }
-    async execute(fn) {
+    async execute(fn, options) {
         // Check circuit state before execution
         if (this.state === api_client_types_1.CircuitBreakerState.OPEN) {
             if (this.shouldAttemptReset()) {
@@ -42,7 +42,7 @@ class CircuitBreaker {
             return result;
         }
         catch (error) {
-            this.onFailure(error, slotRound);
+            this.onFailure(error, slotRound, options);
             throw error;
         }
     }
@@ -74,10 +74,10 @@ class CircuitBreaker {
         }
         this.successCount++;
     }
-    onFailure(error, slotRound) {
+    onFailure(error, slotRound, options) {
         this.lastFailureTime = Date.now();
-        // Only count failures for expected error types
-        if (this.isExpectedError(error)) {
+        // Only count failures for expected error types; KALICI hata (UC-3793) sayılmaz.
+        if (this.isExpectedError(error) && !this.isPermanentFailure(error, options)) {
             this.failureCount++;
             if (this.state === api_client_types_1.CircuitBreakerState.HALF_OPEN) {
                 // Failure in half-open state opens the circuit immediately
@@ -100,6 +100,17 @@ class CircuitBreaker {
             // Math.max is a defensive floor only — the round check already keeps the counter >= 0.
             this.halfOpenCallCount = Math.max(0, this.halfOpenCallCount - 1);
             this.logEvent('Non-counted failure in half-open state, call slot released');
+        }
+    }
+    isPermanentFailure(error, options) {
+        if (!(options === null || options === void 0 ? void 0 : options.isPermanentFailure))
+            return false;
+        try {
+            return options.isPermanentFailure(error) === true;
+        }
+        catch (_a) {
+            // Yüklem patlarsa eski davranış: hata sayılır (devre koruması zayıflamaz).
+            return false;
         }
     }
     isExpectedError(error) {

@@ -196,6 +196,14 @@ class BaseApiClient {
                 hasLogRequest: finalConfig.logRequest !== false,
                 integrationName: this.integrationName
             });
+            // UC-3793: ham hata -> handleCustomError sonucu; ayni ham hata icin kanca bir kez calisir.
+            let classified;
+            const classify = (rawError) => {
+                if (!classified || classified.raw !== rawError) {
+                    classified = { raw: rawError, result: this.classifyCustomError(rawError) };
+                }
+                return classified.result;
+            };
             try {
                 // Rate limiting check (unless skipped)
                 if (!finalConfig.skipRateLimit) {
@@ -209,7 +217,9 @@ class BaseApiClient {
                 const executionConfig = Object.assign(Object.assign({}, finalConfig), { signal: abortController.signal });
                 const response = yield this.queue.add(() => this.runWithDeadline(abortController, this.resolveDeadlineMs(finalConfig), () => __awaiter(this, void 0, void 0, function* () {
                     if (!finalConfig.skipCircuitBreaker) {
-                        return this.getCircuitBreaker(operationType).execute(() => this.executeRequest(executionConfig, abortController.signal));
+                        // UC-3793: handleCustomError breaker'in DISINDA calisir; kalici siniflandirilan hata devreyi
+                        // acmasin diye ayni siniflandirma breaker'a yuklemle bildirilir (sonuc onbelleklenir, kanca tek kez calisir).
+                        return this.getCircuitBreaker(operationType).execute(() => this.executeRequest(executionConfig, abortController.signal), { isPermanentFailure: (rawError) => (0, api_client_types_1.isPermanentApiError)(classify(rawError)) });
                     }
                     else {
                         return this.executeRequest(executionConfig, abortController.signal);
@@ -365,24 +375,7 @@ class BaseApiClient {
                 // hata cagirana ULASMALIDIR. Eskiden burada yutuluyordu; entegrasyonlarin hata
                 // taksonomisi (ornegin HepsiJetApiError) olu kalir ve basarisiz her istek sahte bir
                 // "Custom error handler failed" warn'i uretirdi.
-                let errorToThrow = error;
-                if (this.handleCustomError) {
-                    try {
-                        this.handleCustomError(error);
-                    }
-                    catch (customErrorHandlingError) {
-                        // Kanca orijinal hatayi yeniden firlattiysa zincir yok (kendini cause yapmaz).
-                        // `cause` ES2022 lib'inde tanimli; bu paketin target'i daha eski oldugu icin
-                        // tsconfig'e dokunmadan yapisal bir tip uzerinden erisiyoruz.
-                        const chainable = customErrorHandlingError;
-                        if (customErrorHandlingError !== error &&
-                            customErrorHandlingError instanceof Error &&
-                            chainable.cause === undefined) {
-                            chainable.cause = error;
-                        }
-                        errorToThrow = customErrorHandlingError;
-                    }
-                }
+                const errorToThrow = classify(error);
                 logger_service_1.logger.error('API request failed', {
                     method: requestConfig.method,
                     url: requestConfig.url,
@@ -394,6 +387,31 @@ class BaseApiClient {
                 throw errorToThrow;
             }
         });
+    }
+    /**
+     * handleCustomError siniflandirmasi: kancanin firlattigi hatayi dondurur (orijinal axios hatasi `cause`
+     * olarak zincirlenir); kanca yoksa ya da firlatmazsa orijinal hatayi dondurur.
+     */
+    classifyCustomError(error) {
+        if (!this.handleCustomError) {
+            return error;
+        }
+        try {
+            this.handleCustomError(error);
+        }
+        catch (customErrorHandlingError) {
+            // Kanca orijinal hatayi yeniden firlattiysa zincir yok (kendini cause yapmaz).
+            // `cause` ES2022 lib'inde tanimli; bu paketin target'i daha eski oldugu icin
+            // tsconfig'e dokunmadan yapisal bir tip uzerinden erisiyoruz.
+            const chainable = customErrorHandlingError;
+            if (customErrorHandlingError !== error &&
+                customErrorHandlingError instanceof Error &&
+                chainable.cause === undefined) {
+                chainable.cause = error;
+            }
+            return customErrorHandlingError;
+        }
+        return error;
     }
     /**
      * Deadline for one call: `queue.timeout`, extended to the call's own `timeout` when that

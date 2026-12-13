@@ -156,4 +156,13 @@ export declare class RateLimitExceededError extends BaseApiError {
     isRetryable: boolean;
     constructor(retryAfter?: number);
 }
+/**
+ * UC-3793: BaseApiClient.handleCustomError'in firlattigi hata `isPermanentError: true` tasirsa KALICI
+ * sayilir (yeniden denemek ayni sonucu verir: kimlik, yetki, dogrulama, SOAP Fault). Kalici hata devre
+ * kesicinin hata sayacina eklenmez; isaretsiz hata ve gecici hatalar (ag, 5xx, zaman asimi) eskisi gibi sayilir.
+ */
+export interface PermanentApiError {
+    readonly isPermanentError: true;
+}
+export declare function isPermanentApiError(error: unknown): error is PermanentApiError;
 //# sourceMappingURL=api-client.types.d.ts.map
