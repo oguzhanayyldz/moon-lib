@@ -880,11 +880,21 @@ describe('redactSensitiveText — name-free tokens, header lines, session/jwt/si
             ['`-…-a`', `${'-'.repeat(64 * 1024)}a`],
             ['`1a1a…`', '1a'.repeat(32 * 1024)]
         ];
+        // UC-4250: a single timing flaked under parallel jest load (78 ms in a full run, 12 ms alone). The budget
+        // stays 50 ms; the measurement changes: warm up on the SAME input (regex compile + JIT), then take the
+        // median of several runs, so one scheduler stall cannot fail the test while a quadratic regression
+        // (hundreds of ms on every run) still does.
+        const RUNS = 5;
         const timed = (input: string): number => {
-            maskLogMessageText('warm up');
-            const started = performance.now();
             maskLogMessageText(input);
-            return performance.now() - started;
+            const samples: number[] = [];
+            for (let i = 0; i < RUNS; i++) {
+                const started = performance.now();
+                maskLogMessageText(input);
+                samples.push(performance.now() - started);
+            }
+            samples.sort((a, b) => a - b);
+            return samples[Math.floor(RUNS / 2)];
         };
 
         it.each(bodies)('%s (32 KB) is masked under 50 ms', (_label, input) => {
