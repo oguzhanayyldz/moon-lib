@@ -14,5 +14,13 @@ export enum CurrencySymbol {
     SAR = "SAR",
     AED = "AED",
     CNY = "CN¥",
+    // UC-4799: CurrencyCode ile birebir eşleşir
+    MXN = "MX$",
+    BRL = "R$",
+    PLN = "zł",
+    ZAR = "R",
+    EGP = "E£",
+    INR = "₹",
+    SGD = "S$",
     // ... diğer para birimi sembolleri
 }
