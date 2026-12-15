@@ -75,6 +75,7 @@ __exportStar(require("./common/enums/hepsijet-status.enum"), exports);
 __exportStar(require("./common/constants/integration-commands"), exports);
 __exportStar(require("./common/constants/command-item-summary"), exports);
 __exportStar(require("./common/constants/cargo-label-support.constants"), exports);
+__exportStar(require("./common/constants/amazon-marketplaces.constants"), exports);
 // Security
 __exportStar(require("./security/SecurityValidator"), exports);
 __exportStar(require("./security/RateLimiter"), exports);

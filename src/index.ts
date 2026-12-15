@@ -65,6 +65,7 @@ export * from './common/enums/hepsijet-status.enum';
 export * from './common/constants/integration-commands';
 export * from './common/constants/command-item-summary';
 export * from './common/constants/cargo-label-support.constants';
+export * from './common/constants/amazon-marketplaces.constants';
 
 // Security
 export * from './security/SecurityValidator';
