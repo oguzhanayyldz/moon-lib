@@ -19,6 +19,8 @@ export interface InterpretedResponse {
 export interface IntegrationRequestLogAttrs extends BaseAttrs {
     integrationName: ResourceName;
     userId: string;
+    /** UC-4791: bağlantı kimliği (UserIntegrationSettings._id); eski kayıtlarda ve kimliksiz çağrıda yok. */
+    settingsId?: string;
     operationType?: OperationType; // İşlem kategorisi (nullable - eski kayıtlar için)
     method: string;
     endpoint: string;
@@ -49,6 +51,7 @@ export interface IntegrationRequestLogAttrs extends BaseAttrs {
 export interface IntegrationRequestLogDoc extends BaseDoc {
     integrationName: ResourceName;
     userId: string;
+    settingsId?: string;
     operationType?: OperationType;
     method: string;
     endpoint: string;
@@ -96,6 +99,11 @@ const integrationRequestLogSchemaDefinition = {
         type: String,
         required: true,
         index: true
+    },
+    // UC-4791: bağlantı kimliği. İndeks YOK (bu kart indeks eklemez; sorgu ihtiyacı C3'te ölçülür).
+    settingsId: {
+        type: String,
+        required: false
     },
     operationType: {
         type: String,

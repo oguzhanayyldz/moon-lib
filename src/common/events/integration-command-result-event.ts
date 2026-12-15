@@ -7,6 +7,8 @@ export interface IntegrationCommandResultEvent {
         requestId: string;
         user: string;
         platform: ResourceName;
+        /** UC-4791: sonucun ait olduğu bağlantı kimliği. İsteğe bağlı: eski yayıncılar yazmaz, eski tüketiciler yok sayar. */
+        settingsId?: string;
         command: string;
         success: boolean;
         error?: string | null,

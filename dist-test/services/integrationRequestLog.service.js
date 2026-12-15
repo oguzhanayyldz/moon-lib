@@ -82,22 +82,11 @@ class IntegrationRequestLogService {
             // Hassas bilgileri temizle
             const sanitizedHeaders = IntegrationRequestLogService.sanitizeHeaders(options.requestHeaders || {});
             const sanitizedBody = IntegrationRequestLogService.sanitizeRequestBody(options.requestBody || {});
-            const logData = {
-                integrationName: options.integrationName,
-                userId: options.userId,
-                operationType: options.operationType,
-                method: options.method,
-                endpoint: options.endpoint,
-                requestHeaders: sanitizedHeaders,
-                requestBody: sanitizedBody,
-                requestTime,
+            const logData = Object.assign(Object.assign({ integrationName: options.integrationName, userId: options.userId }, (options.settingsId ? { settingsId: options.settingsId } : {})), { operationType: options.operationType, method: options.method, endpoint: options.endpoint, requestHeaders: sanitizedHeaders, requestBody: sanitizedBody, requestTime, 
                 // UC-979: yanıt gelmezse (zaman aşımı, süreç çökmesi) kayıt hata sayılır; logResponse kesin süreyi yazar
-                expireAt: (0, integrationRequestLogPolicy_util_1.computeLogExpireAt)(requestTime, false),
+                expireAt: (0, integrationRequestLogPolicy_util_1.computeLogExpireAt)(requestTime, false), 
                 // Kimlikler ham gövdeden: maskeli/kırpılmış gövdede eksik kalabilirler
-                searchKeys: (0, integrationRequestLogPolicy_util_1.extractLogSearchKeys)({ endpoint: options.endpoint, requestBody: options.requestBody }),
-                requestBytes: (0, integrationRequestLogPolicy_util_1.measureBodyBytes)(options.requestBody),
-                metadata: options.metadata
-            };
+                searchKeys: (0, integrationRequestLogPolicy_util_1.extractLogSearchKeys)({ endpoint: options.endpoint, requestBody: options.requestBody }), requestBytes: (0, integrationRequestLogPolicy_util_1.measureBodyBytes)(options.requestBody), metadata: options.metadata });
             const logEntry = new this.IntegrationRequestLogModel(logData);
             await logEntry.save();
             logger_service_1.logger.debug(`Integration request logged`, {

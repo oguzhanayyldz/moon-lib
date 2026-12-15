@@ -49,6 +49,8 @@ export declare function parseAdminLogListParams(query?: Record<string, unknown>)
 export interface LogIntegrationRequestOptions {
     integrationName: ResourceName;
     userId: string;
+    /** UC-4791: bağlantı kimliği; yoksa kayıt bugünkü şekilde yazılır (alan hiç eklenmez). */
+    settingsId?: string;
     operationType?: OperationType;
     method: string;
     endpoint: string;

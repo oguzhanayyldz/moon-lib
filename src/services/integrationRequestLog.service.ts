@@ -92,6 +92,8 @@ export function parseAdminLogListParams(query: Record<string, unknown> = {}): Ad
 export interface LogIntegrationRequestOptions {
     integrationName: ResourceName;
     userId: string;
+    /** UC-4791: bağlantı kimliği; yoksa kayıt bugünkü şekilde yazılır (alan hiç eklenmez). */
+    settingsId?: string;
     operationType?: OperationType; // İşlem kategorisi
     method: string;
     endpoint: string;
@@ -134,6 +136,7 @@ export class IntegrationRequestLogService {
             const logData: IntegrationRequestLogAttrs = {
                 integrationName: options.integrationName,
                 userId: options.userId,
+                ...(options.settingsId ? { settingsId: options.settingsId } : {}),
                 operationType: options.operationType,
                 method: options.method,
                 endpoint: options.endpoint,
