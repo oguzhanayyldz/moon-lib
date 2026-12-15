@@ -13,6 +13,8 @@ exports.requireFreshSessionOnWrites = exports.requireFreshSession = exports.star
 const not_authorized_error_1 = require("../errors/not-authorized-error");
 const service_unavailable_error_1 = require("../errors/service-unavailable-error");
 const logger_service_1 = require("../../services/logger.service");
+const SecurityLogger_1 = require("../../security-logger/SecurityLogger");
+const SecurityEventTypes_1 = require("../../security-logger/SecurityEventTypes");
 /**
  * Hesap duzeyindeki oturum iptalini auth disindaki servislerde uygular
  * (TASK-MUFJ7F2IFKC77).
@@ -94,6 +96,14 @@ const requireFreshSession = (lookup, options = {}) => (req, res, next) => __awai
     const sessionStartedAt = (_c = (0, exports.tokenSessionStartedAt)(user)) !== null && _c !== void 0 ? _c : Number.NEGATIVE_INFINITY;
     if ((0, exports.startedBeforeRevocation)(holder.sessionsRevokedAt, sessionStartedAt)) {
         logger_service_1.logger.info(`[requireFreshSession] Session predates account-wide revocation: ${holderId}`);
+        // UC-4847: iptal edilmiş oturumla gelen istek kalıcı güvenlik olayıdır
+        (0, SecurityLogger_1.getServiceSecurityLogger)().logSecurityEvent(SecurityEventTypes_1.SecurityEventType.AUTHENTICATION_FAILED, 'Revoked session rejected', {
+            userId: user.id,
+            endpoint: req.originalUrl,
+            httpMethod: req.method,
+            ipAddress: req.ip,
+            securityReason: 'session_revoked'
+        });
         return next(new not_authorized_error_1.NotAuthorizedError());
     }
     next();

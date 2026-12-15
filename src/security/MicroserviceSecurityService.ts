@@ -10,6 +10,8 @@ import { maskSensitiveValues } from '../utils/logSafety.util';
 import { UserPayload } from '../common/middlewares/current-user';
 import * as jwt from 'jsonwebtoken';
 import { createHmac } from 'crypto';
+import { createSecurityLogger, SecurityLogger } from '../security-logger/SecurityLogger';
+import { SecurityEventType } from '../security-logger/SecurityEventTypes';
 
 // Genişletilmiş Express Request tipi
 interface ExtendedRequest extends Request {
@@ -73,6 +75,11 @@ export class MicroserviceSecurityService {
   public readonly securityHeaders: SecurityHeaders;
   public readonly securityManager: SecurityManager;
   private readonly config: MicroserviceSecurityConfig;
+  /**
+   * UC-4847: güvenlik olaylarının (CSRF, NoSQL) yazıcısı. Servisler bunu kendi metrics collector'lı
+   * logger'ıyla değiştirebilir (`securityService.securityLogger = createSecurityLogger(...)`).
+   */
+  public securityLogger: SecurityLogger;
 
   /**
    * Mikroservis Güvenlik Servisi oluşturur
@@ -80,6 +87,7 @@ export class MicroserviceSecurityService {
    * @param redisClient Redis client instance (her mikroservisin kendi redis bağlantısı)
    */
   constructor(config: MicroserviceSecurityConfig, redisClient?: any) {
+    this.securityLogger = createSecurityLogger(config?.serviceName || 'default');
     // Default değerleri içeren temel konfigürasyon
     const defaultConfig: MicroserviceSecurityConfig = {
       serviceName: 'default',
@@ -228,7 +236,16 @@ export class MicroserviceSecurityService {
     return this.rateLimiter.middleware();
   }
 
-  private rejectIfNoSQLInput(value: any, source: 'body' | 'params' | 'query'): void {
+  private requestContext(req: Request): { endpoint?: string; httpMethod?: string; ipAddress?: string; userId?: string } {
+    return {
+      endpoint: req.originalUrl || req.url,
+      httpMethod: req.method,
+      ipAddress: req.ip,
+      userId: (req as ExtendedRequest).currentUser?.id
+    };
+  }
+
+  private rejectIfNoSQLInput(value: any, source: 'body' | 'params' | 'query', req?: Request): void {
     const verdict = this.validator.inspectNoSQLInput(value);
     if (verdict === 'too_deep') {
       // UC-1229 D1: derin gövde saldırı değil, boyut/şekil sorunu; şekil loglanmaz (derin nesne maskelemeyi de zorlar)
@@ -237,6 +254,12 @@ export class MicroserviceSecurityService {
     }
     if (verdict === 'injection') {
       logger.warn('NoSQL injection tespit edildi - istek reddedildi', { source, shape: maskSensitiveValues(value) });
+      // UC-4847: kalıcı güvenlik olayı; girdinin yalnız maskeli şekli yazılır
+      this.securityLogger.logSecurityEvent(SecurityEventType.NOSQL_INJECTION_ATTEMPT, 'NoSQL injection attempt rejected', {
+        ...(req ? this.requestContext(req) : {}),
+        securityReason: `nosql_operator_in_${source}`,
+        additionalData: { shape: maskSensitiveValues(value) }
+      });
       throw new BadRequestError('Güvenlik ihlali: Potansiyel NoSQL injection tespit edildi');
     }
   }
@@ -256,21 +279,21 @@ export class MicroserviceSecurityService {
         // Request body'sini kontrol et
         if (req.body && this.validator) {
           // Önemli: Tehlikeli operatörler içeren istekleri reddet
-          this.rejectIfNoSQLInput(req.body, 'body');
+          this.rejectIfNoSQLInput(req.body, 'body', req);
           req.body = this.validator.sanitizeInput(req.body);
         }
         
         // URL parametrelerini kontrol et
         if (req.params && this.validator) {
           // Önemli: Tehlikeli operatörler içeren istekleri reddet
-          this.rejectIfNoSQLInput(req.params, 'params');
+          this.rejectIfNoSQLInput(req.params, 'params', req);
           req.params = this.validator.sanitizeInput(req.params);
         }
         
         // Query parametrelerini kontrol et
         if (req.query && this.validator) {
           // Önemli: Tehlikeli operatörler içeren istekleri reddet
-          this.rejectIfNoSQLInput(req.query, 'query');
+          this.rejectIfNoSQLInput(req.query, 'query', req);
           req.query = this.validator.sanitizeInput(req.query);
         }
         
@@ -389,6 +412,8 @@ export class MicroserviceSecurityService {
       const csrfToken = Array.isArray(token) ? token[0] : token;
       
       if (!csrfToken) {
+        // UC-4847: kalıcı güvenlik olayı
+        this.securityLogger.logSecurityEvent(SecurityEventType.CSRF_TOKEN_MISSING, 'CSRF token missing', this.requestContext(req));
         return res.status(403).json({
           errors: [{ message: 'CSRF token eksik' }]
         });
@@ -406,6 +431,13 @@ export class MicroserviceSecurityService {
         // Hata mesajını güvenli şekilde erişme
         const errorMessage = err instanceof Error ? err.message : 'Bilinmeyen hata';
         logger.warn(`CSRF token doğrulama hatası: ${errorMessage}`);
+        // UC-4847: kalıcı güvenlik olayı; token değeri yazılmaz
+        const expired = err instanceof jwt.TokenExpiredError;
+        this.securityLogger.logSecurityEvent(
+          expired ? SecurityEventType.CSRF_TOKEN_EXPIRED : SecurityEventType.CSRF_TOKEN_INVALID,
+          expired ? 'CSRF token expired' : 'CSRF token invalid',
+          this.requestContext(req)
+        );
         return res.status(403).json({
           errors: [{ message: 'Geçersiz veya süresi dolmuş CSRF token' }]
         });

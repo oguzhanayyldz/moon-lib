@@ -4,6 +4,7 @@ import { BruteForceProtection } from './BruteForceProtection';
 import { SecurityHeaders } from './SecurityHeaders';
 import { SecurityManager } from './SecurityManager';
 import { Request, Response, NextFunction } from 'express';
+import { SecurityLogger } from '../security-logger/SecurityLogger';
 /**
  * MicroserviceSecurityService Configuration Interface
  */
@@ -54,6 +55,11 @@ export declare class MicroserviceSecurityService {
     readonly securityManager: SecurityManager;
     private readonly config;
     /**
+     * UC-4847: güvenlik olaylarının (CSRF, NoSQL) yazıcısı. Servisler bunu kendi metrics collector'lı
+     * logger'ıyla değiştirebilir (`securityService.securityLogger = createSecurityLogger(...)`).
+     */
+    securityLogger: SecurityLogger;
+    /**
      * Mikroservis Güvenlik Servisi oluşturur
      * @param config Güvenlik yapılandırması
      * @param redisClient Redis client instance (her mikroservisin kendi redis bağlantısı)
@@ -85,6 +91,7 @@ export declare class MicroserviceSecurityService {
      * Rate limiting için Express middleware'i alır
      */
     getRateLimitMiddleware(): (req: Request, res: Response, next: NextFunction) => Promise<void | Response<any, Record<string, any>>>;
+    private requestContext;
     private rejectIfNoSQLInput;
     /**
      * NoSQL Injection koruma middleware
