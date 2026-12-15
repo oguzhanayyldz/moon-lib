@@ -67,6 +67,18 @@ class BruteForceProtection {
         });
     }
     /**
+     * Güvenlik olayı yazımı karar akışını asla etkilemez: hata yutulur, yalnız loglanır.
+     * (UC-4847-F1 B3: eşik aşımında yazım hatası fail-open `allowed: true` döndürmemeli.)
+     */
+    emitSecurityEvent(write) {
+        try {
+            write();
+        }
+        catch (error) {
+            logger_service_1.logger.error('Security event write failed:', error);
+        }
+    }
+    /**
      * Record a failed attempt
      */
     recordFailedAttempt(ip) {
@@ -99,27 +111,30 @@ class BruteForceProtection {
                         attempts,
                         blockDuration: this.config.blockDurationMs
                     });
-                    // UC-4847: kalıcı güvenlik olayı (IP maskeli özetle)
-                    (0, SecurityLogger_1.getServiceSecurityLogger)().logBruteForceAttempt(ip, '', attempts, true, this.config.blockDurationMs);
-                    return {
+                    // UC-4847-F1 (B3): karar ÖNCE hesaplanır; olay yazımı kendi try'ında ve karardan sonradır.
+                    const blockedResult = {
                         allowed: false,
                         attemptsRemaining: 0,
                         timeUntilReset: this.config.blockDurationMs,
                         isBlocked: true,
                         blockExpiresAt: new Date(Date.now() + this.config.blockDurationMs)
                     };
+                    // UC-4847: kalıcı güvenlik olayı (IP maskeli özetle)
+                    this.emitSecurityEvent(() => (0, SecurityLogger_1.getServiceSecurityLogger)().logBruteForceAttempt(ip, '', attempts, true, this.config.blockDurationMs));
+                    return blockedResult;
                 }
-                // UC-4847: her başarısız giriş kalıcı güvenlik olayıdır
-                (0, SecurityLogger_1.getServiceSecurityLogger)().logSecurityEvent(SecurityEventTypes_1.SecurityEventType.AUTHENTICATION_FAILED, 'Failed login attempt', {
-                    ipAddress: ip,
-                    attemptCount: attempts
-                });
-                return {
+                const allowedResult = {
                     allowed: true,
                     attemptsRemaining: this.config.maxAttempts - attempts,
                     timeUntilReset: this.config.windowMs,
                     isBlocked: false
                 };
+                // UC-4847: her başarısız giriş kalıcı güvenlik olayıdır
+                this.emitSecurityEvent(() => (0, SecurityLogger_1.getServiceSecurityLogger)().logSecurityEvent(SecurityEventTypes_1.SecurityEventType.AUTHENTICATION_FAILED, 'Failed login attempt', {
+                    ipAddress: ip,
+                    attemptCount: attempts
+                }));
+                return allowedResult;
             }
             catch (error) {
                 logger_service_1.logger.error('Record failed attempt error:', error);

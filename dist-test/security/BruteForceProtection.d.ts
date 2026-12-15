@@ -43,6 +43,11 @@ export declare class BruteForceProtection {
      */
     getAttemptCount(ip: string): Promise<number>;
     /**
+     * Güvenlik olayı yazımı karar akışını asla etkilemez: hata yutulur, yalnız loglanır.
+     * (UC-4847-F1 B3: eşik aşımında yazım hatası fail-open `allowed: true` döndürmemeli.)
+     */
+    private emitSecurityEvent;
+    /**
      * Record a failed attempt
      */
     recordFailedAttempt(ip: string): Promise<BruteForceResult>;
