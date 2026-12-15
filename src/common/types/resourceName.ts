@@ -18,6 +18,7 @@ export enum ResourceName {
     IdeaSoft = "IdeaSoft",
     TSoft = "T-Soft",
     Pazarama = "Pazarama",
+    PttAvm = "PttAvm",
     Ebay = "Ebay",
     Etsy = "Etsy",
     MikroErp = "MikroErp",
