@@ -17,6 +17,7 @@ var ResourceName;
     ResourceName["Yurtici"] = "Yurtici";
     ResourceName["HepsiJet"] = "HepsiJet";
     ResourceName["Mng"] = "Mng";
+    ResourceName["Surat"] = "Surat";
     ResourceName["Ikas"] = "Ikas";
     ResourceName["IdeaSoft"] = "IdeaSoft";
     ResourceName["TSoft"] = "T-Soft";
