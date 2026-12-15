@@ -18,6 +18,14 @@ var CurrencySymbol;
     CurrencySymbol["SAR"] = "SAR";
     CurrencySymbol["AED"] = "AED";
     CurrencySymbol["CNY"] = "CN\u00A5";
+    // UC-4799: CurrencyCode ile birebir eşleşir
+    CurrencySymbol["MXN"] = "MX$";
+    CurrencySymbol["BRL"] = "R$";
+    CurrencySymbol["PLN"] = "z\u0142";
+    CurrencySymbol["ZAR"] = "R";
+    CurrencySymbol["EGP"] = "E\u00A3";
+    CurrencySymbol["INR"] = "\u20B9";
+    CurrencySymbol["SGD"] = "S$";
     // ... diğer para birimi sembolleri
 })(CurrencySymbol || (exports.CurrencySymbol = CurrencySymbol = {}));
 //# sourceMappingURL=currency-symbol.js.map

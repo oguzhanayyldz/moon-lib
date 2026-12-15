@@ -18,5 +18,14 @@ var CurrencyCode;
     CurrencyCode["SAR"] = "SAR";
     CurrencyCode["AED"] = "AED";
     CurrencyCode["CNY"] = "CNY";
+    // UC-4799: Amazon (MX/BR/PL/ZA/EG/IN/SG) siparişleri için. TCMB günlük kurunda YOKTUR; orders ikinci kaynak olarak
+    // ECB (MXN, BRL, PLN, ZAR, INR, SGD) kullanır. EGP için resmî kaynak yok: sipariş aktarılır, kur boş kalır.
+    CurrencyCode["MXN"] = "MXN";
+    CurrencyCode["BRL"] = "BRL";
+    CurrencyCode["PLN"] = "PLN";
+    CurrencyCode["ZAR"] = "ZAR";
+    CurrencyCode["EGP"] = "EGP";
+    CurrencyCode["INR"] = "INR";
+    CurrencyCode["SGD"] = "SGD";
     // ... diğer para birimi kodları
 })(CurrencyCode || (exports.CurrencyCode = CurrencyCode = {}));

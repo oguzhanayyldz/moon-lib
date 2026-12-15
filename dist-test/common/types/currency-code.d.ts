@@ -12,6 +12,13 @@ export declare enum CurrencyCode {
     DKK = "DKK",
     SAR = "SAR",
     AED = "AED",
-    CNY = "CNY"
+    CNY = "CNY",
+    MXN = "MXN",
+    BRL = "BRL",
+    PLN = "PLN",
+    ZAR = "ZAR",
+    EGP = "EGP",
+    INR = "INR",
+    SGD = "SGD"
 }
 //# sourceMappingURL=currency-code.d.ts.map
