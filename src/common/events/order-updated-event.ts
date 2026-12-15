@@ -1,6 +1,7 @@
 import { CurrencyCode } from "../types/currency-code";
 import { ResourceName } from "../types/resourceName";
 import { CostSource } from "../types/cost-source";
+import { FulfilledBy } from "../types/fulfilled-by";
 import { AmountContract } from "../types/amount-contract";
 import { Subjects } from "./subjects";
 import { OrderStatus } from "./types/order-status";
@@ -159,6 +160,8 @@ export interface OrderUpdated {
     cancelledAt?: Date;
     /** UC-1537: siparişin iade kategorisine ilk giriş anı (orders yazar, bir kez; eski kayıtlarda yok) */
     returnedAt?: Date;
+    /** UC-4809: siparişi kim gönderiyor (bkz. `OrderCreated.fulfilledBy`); yük taşımıyorsa kopya eskiyi korur */
+    fulfilledBy?: FulfilledBy;
     currency?: CurrencyCode;
     uniqueCode?: string | null;
     deleted?: boolean;
