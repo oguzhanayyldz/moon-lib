@@ -70,18 +70,32 @@ class BaseIntegration {
         }
         return this.cacheMap.get(className);
     }
-    static getFromCache(userId, platformId) {
-        const cache = BaseIntegration.getOrCreateCache(this.name);
-        return cache.get(`${userId}-${platformId}`);
+    /**
+     * UC-4791: önbellek anahtarı. `settingsId` (bağlantı kimliği) yoksa BUGÜNKÜ anahtar `${userId}-${platformId}`
+     * aynen döner (yayında önbellek sıfırlanmasın); varsa kimlik eklenir ve her bağlantı ayrı örnek tutar.
+     * `invalidateUser` öneki (`${userId}-`) iki biçimi de kapsar.
+     */
+    static buildCacheKey(userId, platformId, settingsId) {
+        return settingsId ? `${userId}-${platformId}-${settingsId}` : `${userId}-${platformId}`;
     }
-    static addToCache(userId, platformId, instance) {
-        const cache = BaseIntegration.getOrCreateCache(this.name);
-        cache.set(`${userId}-${platformId}`, instance);
+    /** UC-4791: Redis token anahtarı; kimliksiz biçim bugünküyle aynı. */
+    static buildTokenKey(userId, platformId, settingsId) {
+        return settingsId
+            ? `integration:${userId}:${platformId}:${settingsId}:tokens`
+            : `integration:${userId}:${platformId}:tokens`;
     }
-    static invalidateCache(userId, platformId) {
+    static getFromCache(userId, platformId, settingsId) {
         const cache = BaseIntegration.getOrCreateCache(this.name);
-        cache.invalidate(`${userId}-${platformId}`);
-        redisWrapper_service_1.redisWrapper.client.del(`integration:${userId}:${platformId}:tokens`)
+        return cache.get(BaseIntegration.buildCacheKey(userId, platformId, settingsId));
+    }
+    static addToCache(userId, platformId, instance, settingsId) {
+        const cache = BaseIntegration.getOrCreateCache(this.name);
+        cache.set(BaseIntegration.buildCacheKey(userId, platformId, settingsId), instance);
+    }
+    static invalidateCache(userId, platformId, settingsId) {
+        const cache = BaseIntegration.getOrCreateCache(this.name);
+        cache.invalidate(BaseIntegration.buildCacheKey(userId, platformId, settingsId));
+        redisWrapper_service_1.redisWrapper.client.del(BaseIntegration.buildTokenKey(userId, platformId, settingsId))
             .catch(err => logger_service_1.logger.error('Failed to delete tokens from Redis', { err }));
     }
     static invalidateUserCache(userId) {

@@ -49,5 +49,10 @@ export interface IntegrationAuthFailureExceededEvent {
          * govde basi). Opsiyonel — geriye uyumlu.
          */
         lastErrorResponse?: AuthFailureResponseSummary;
+        /**
+         * UC-4791: hatayı alan bağlantının kimliği (UserIntegrationSettings._id). Opsiyonel — geriye uyumlu;
+         * kimliksiz sayaçtan gelen olayda alan hiç yazılmaz.
+         */
+        settingsId?: string;
     };
 }

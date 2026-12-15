@@ -37,6 +37,11 @@ const integrationRequestLogSchemaDefinition = {
         required: true,
         index: true
     },
+    // UC-4791: bağlantı kimliği. İndeks YOK (bu kart indeks eklemez; sorgu ihtiyacı C3'te ölçülür).
+    settingsId: {
+        type: String,
+        required: false
+    },
     operationType: {
         type: String,
         required: false, // Eski kayıtlar için nullable

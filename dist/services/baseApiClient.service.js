@@ -249,8 +249,12 @@ class BaseApiClient {
                 // Auth failure counter'i sifirla (issue #521, #566) — basarili bir cagri YALNIZCA
                 // kendi operasyonunun ardisikligini koparir (operation-aware reset).
                 if (this.config.authFailureTracking) {
-                    const { userId, integrationId } = this.config.authFailureTracking;
-                    authFailureTracker_util_1.AuthFailureTracker.reset(userId, integrationId, operationType).catch((err) => {
+                    const { userId, integrationId, settingsId } = this.config.authFailureTracking;
+                    // UC-4791: kimlik yoksa çağrı bugünkü şekliyle (3 argüman) gider
+                    const resetPromise = settingsId
+                        ? authFailureTracker_util_1.AuthFailureTracker.reset(userId, integrationId, operationType, settingsId)
+                        : authFailureTracker_util_1.AuthFailureTracker.reset(userId, integrationId, operationType);
+                    resetPromise.catch((err) => {
                         logger_service_1.logger.warn('BaseApiClient: AuthFailureTracker.reset failed', {
                             error: err.message,
                             integrationName: this.integrationName
@@ -350,9 +354,9 @@ class BaseApiClient {
                 // davranisi (asagidaki blok) sadece bu kanca false/undefined dondurdugunde calisir.
                 const suspectedRateLimit = isAuthStatusCode && ((_j = this.isRateLimitedAuthError) === null || _j === void 0 ? void 0 : _j.call(this, error)) === true;
                 if (this.config.authFailureTracking && (isAuthStatusCode || isDefiniteAuthFailure) && !suspectedRateLimit) {
-                    const { userId, integrationId, integrationName, threshold, deactivationOperationThreshold } = this.config.authFailureTracking;
+                    const { userId, integrationId, integrationName, threshold, deactivationOperationThreshold, settingsId } = this.config.authFailureTracking;
                     const errorMessage = (_k = error.message) === null || _k === void 0 ? void 0 : _k.substring(0, 500);
-                    const trackerContext = { userId, integrationId, integrationName, threshold, deactivationOperationThreshold };
+                    const trackerContext = Object.assign({ userId, integrationId, integrationName, threshold, deactivationOperationThreshold }, (settingsId ? { settingsId } : {}));
                     // UC-2241: yanit ozeti (durum, Retry-After, X-RateLimit-*, maskeli govde basi) pasiflestirme
                     // olayina tasinir; neden kalici saklanir. Kesin sinyal yoksa `definite` hic yazilmaz.
                     const responseSummary = (0, authFailureResponseSummary_util_1.summarizeAuthFailureResponse)(error.response);
@@ -626,16 +630,8 @@ class BaseApiClient {
             // GET isteklerinde body boş olur, query params önemli
             const requestBody = requestConfig.data || requestConfig.params
                 ? Object.assign(Object.assign({}, (requestConfig.data ? { body: requestConfig.data } : {})), (requestConfig.params ? { queryParams: requestConfig.params } : {})) : {};
-            return this.logService.logRequest({
-                method: ((_a = requestConfig.method) === null || _a === void 0 ? void 0 : _a.toUpperCase()) || 'GET',
-                endpoint: this.buildFullUrl(requestConfig.url || '', requestConfig.baseURL),
-                requestHeaders: Object.assign(Object.assign({}, this.getDefaultHeaders()), requestConfig.headers),
-                requestBody,
-                userId: this.config.userId || 'unknown',
-                integrationName: this.integrationName,
-                operationType: requestConfig.operationType, // İşlem kategorisi
-                metadata: requestConfig.logMetadata // UC-2875: istek bazlı işaret (yoksa undefined)
-            });
+            return this.logService.logRequest(Object.assign(Object.assign({ method: ((_a = requestConfig.method) === null || _a === void 0 ? void 0 : _a.toUpperCase()) || 'GET', endpoint: this.buildFullUrl(requestConfig.url || '', requestConfig.baseURL), requestHeaders: Object.assign(Object.assign({}, this.getDefaultHeaders()), requestConfig.headers), requestBody, userId: this.config.userId || 'unknown' }, (this.config.settingsId ? { settingsId: this.config.settingsId } : {})), { integrationName: this.integrationName, operationType: requestConfig.operationType, metadata: requestConfig.logMetadata // UC-2875: istek bazlı işaret (yoksa undefined)
+             }));
         });
     }
     logResponse(logId, params) {

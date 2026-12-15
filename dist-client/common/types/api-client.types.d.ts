@@ -4,6 +4,8 @@ export interface BaseApiClientConfig {
     circuitBreaker: CircuitBreakerConfig;
     timeout: number;
     userId?: string;
+    /** UC-4791: bağlantı kimliği; istek günlüğüne yazılır. Yoksa günlük kaydı bugünkü şekilde kalır. */
+    settingsId?: string;
     baseURL?: string;
     retries?: ApiRetryConfig;
     responseProcessing?: ResponseProcessingConfig;
@@ -17,6 +19,8 @@ export interface AuthFailureTrackingConfig {
     userId: string;
     integrationId: string;
     integrationName: string;
+    /** UC-4791: bağlantı kimliği; verilirse sayaçlar o bağlantıya özel tutulur, verilmezse bugünkü anahtarlar. */
+    settingsId?: string;
     threshold?: number;
     /**
      * Akilli pasiflestirme esigi (issue #566): Entegrasyonu pasife cekmek icin

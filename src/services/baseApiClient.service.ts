@@ -382,8 +382,12 @@ export abstract class BaseApiClient implements IApiClient {
       // Auth failure counter'i sifirla (issue #521, #566) — basarili bir cagri YALNIZCA
       // kendi operasyonunun ardisikligini koparir (operation-aware reset).
       if (this.config.authFailureTracking) {
-        const { userId, integrationId } = this.config.authFailureTracking;
-        AuthFailureTracker.reset(userId, integrationId, operationType).catch((err) => {
+        const { userId, integrationId, settingsId } = this.config.authFailureTracking;
+        // UC-4791: kimlik yoksa çağrı bugünkü şekliyle (3 argüman) gider
+        const resetPromise = settingsId
+          ? AuthFailureTracker.reset(userId, integrationId, operationType, settingsId)
+          : AuthFailureTracker.reset(userId, integrationId, operationType);
+        resetPromise.catch((err) => {
           logger.warn('BaseApiClient: AuthFailureTracker.reset failed', {
             error: err.message,
             integrationName: this.integrationName
@@ -497,10 +501,13 @@ export abstract class BaseApiClient implements IApiClient {
       const suspectedRateLimit =
         isAuthStatusCode && this.isRateLimitedAuthError?.(error as AxiosError) === true;
       if (this.config.authFailureTracking && (isAuthStatusCode || isDefiniteAuthFailure) && !suspectedRateLimit) {
-        const { userId, integrationId, integrationName, threshold, deactivationOperationThreshold } =
+        const { userId, integrationId, integrationName, threshold, deactivationOperationThreshold, settingsId } =
           this.config.authFailureTracking;
         const errorMessage = (error as Error).message?.substring(0, 500);
-        const trackerContext = { userId, integrationId, integrationName, threshold, deactivationOperationThreshold };
+        const trackerContext = {
+          userId, integrationId, integrationName, threshold, deactivationOperationThreshold,
+          ...(settingsId ? { settingsId } : {})
+        };
         // UC-2241: yanit ozeti (durum, Retry-After, X-RateLimit-*, maskeli govde basi) pasiflestirme
         // olayina tasinir; neden kalici saklanir. Kesin sinyal yoksa `definite` hic yazilmaz.
         const responseSummary = summarizeAuthFailureResponse((error as AxiosError).response);
@@ -816,6 +823,7 @@ export abstract class BaseApiClient implements IApiClient {
       requestHeaders: { ...this.getDefaultHeaders(), ...requestConfig.headers },
       requestBody,
       userId: this.config.userId || 'unknown',
+      ...(this.config.settingsId ? { settingsId: this.config.settingsId } : {}), // UC-4791
       integrationName: this.integrationName,
       operationType: requestConfig.operationType, // İşlem kategorisi
       metadata: requestConfig.logMetadata // UC-2875: istek bazlı işaret (yoksa undefined)

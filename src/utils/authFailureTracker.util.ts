@@ -18,6 +18,11 @@ export interface AuthFailureTrackerContext {
      * KAC FARKLI operasyon turunun kendi auth esigini asmasi gerektigi. Varsayilan: 2
      */
     deactivationOperationThreshold?: number;
+    /**
+     * UC-4791: baglanti kimligi (UserIntegrationSettings._id). Verilirse sayaclar o baglantiya ozel tutulur
+     * (bir magazanin hatasi digerini kapatmaz); verilmezse bugunku anahtarlar aynen kullanilir.
+     */
+    settingsId?: string;
 }
 
 /**
@@ -52,16 +57,24 @@ export class AuthFailureTracker {
     /**
      * Operasyon bazli sayac key'i. operationType verilmezse OTHER bucket'ina dusler (geriye uyumlu).
      */
-    static getKey(userId: string, integrationId: string, operationType?: OperationType | string): string {
+    static getKey(
+        userId: string,
+        integrationId: string,
+        operationType?: OperationType | string,
+        settingsId?: string
+    ): string {
         const op = operationType || OperationType.OTHER;
-        return `integration:auth-failures:${userId}:${integrationId}:${op}`;
+        const base = `integration:auth-failures:${userId}:${integrationId}:${op}`;
+        // UC-4791: kimlik yoksa bugunku anahtar bayt bayt ayni kalir (24 sa TTL'li sayaclar yayinda sifirlanmaz)
+        return settingsId ? `${base}:${settingsId}` : base;
     }
 
     /**
      * Esigini asan farkli operasyon turlerini tutan SET key'i (akilli pasiflestirme karari icin).
      */
-    static getFailedOpsKey(userId: string, integrationId: string): string {
-        return `integration:auth-failed-ops:${userId}:${integrationId}`;
+    static getFailedOpsKey(userId: string, integrationId: string, settingsId?: string): string {
+        const base = `integration:auth-failed-ops:${userId}:${integrationId}`;
+        return settingsId ? `${base}:${settingsId}` : base;
     }
 
     /**
@@ -79,7 +92,7 @@ export class AuthFailureTracker {
         options?: { definite?: boolean; responseSummary?: AuthFailureResponseSummary }
     ): Promise<number> {
         const op = operationType || OperationType.OTHER;
-        const key = AuthFailureTracker.getKey(context.userId, context.integrationId, op);
+        const key = AuthFailureTracker.getKey(context.userId, context.integrationId, op, context.settingsId);
         let count = 0;
 
         try {
@@ -148,7 +161,7 @@ export class AuthFailureTracker {
         definite = false,
         responseSummary?: AuthFailureResponseSummary
     ): Promise<void> {
-        const failedOpsKey = AuthFailureTracker.getFailedOpsKey(context.userId, context.integrationId);
+        const failedOpsKey = AuthFailureTracker.getFailedOpsKey(context.userId, context.integrationId, context.settingsId);
         // UC-1268: kesin kimlik sinyali (BaseApiClient.isAuthFailureError) hesap geneli sorundur;
         // yalniz tek operasyon turu cagiran kiracilar (ornegin sadece siparis ceken) da pasife cekilir.
         const deactivationThreshold = definite
@@ -211,12 +224,13 @@ export class AuthFailureTracker {
     static async reset(
         userId: string,
         integrationId: string,
-        operationType?: OperationType | string
+        operationType?: OperationType | string,
+        settingsId?: string
     ): Promise<void> {
-        const failedOpsKey = AuthFailureTracker.getFailedOpsKey(userId, integrationId);
+        const failedOpsKey = AuthFailureTracker.getFailedOpsKey(userId, integrationId, settingsId);
         try {
             if (operationType) {
-                const key = AuthFailureTracker.getKey(userId, integrationId, operationType);
+                const key = AuthFailureTracker.getKey(userId, integrationId, operationType, settingsId);
                 const deleted = await redisWrapper.client.del(key);
                 await redisWrapper.client.sRem(failedOpsKey, String(operationType));
                 if (deleted === 1) {
@@ -236,9 +250,11 @@ export class AuthFailureTracker {
                 members = [];
             }
             const ops = new Set<string>([...Object.values(OperationType).map(String), ...members]);
-            const keysToDelete = Array.from(ops).map((op) => AuthFailureTracker.getKey(userId, integrationId, op));
-            // Legacy (operasyon-oncesi #521) key'i de temizle — deploy gecisi guvenligi
-            keysToDelete.push(`integration:auth-failures:${userId}:${integrationId}`);
+            const keysToDelete = Array.from(ops).map((op) => AuthFailureTracker.getKey(userId, integrationId, op, settingsId));
+            // Legacy (operasyon-oncesi #521) key'i de temizle — deploy gecisi guvenligi (yalniz kimliksiz sayaclarda var)
+            if (!settingsId) {
+                keysToDelete.push(`integration:auth-failures:${userId}:${integrationId}`);
+            }
             keysToDelete.push(failedOpsKey);
             const deleted = await redisWrapper.client.del(keysToDelete);
             if (deleted > 0) {
@@ -288,21 +304,22 @@ export class AuthFailureTracker {
     static async get(
         userId: string,
         integrationId: string,
-        operationType?: OperationType | string
+        operationType?: OperationType | string,
+        settingsId?: string
     ): Promise<number> {
         try {
             if (operationType) {
-                const key = AuthFailureTracker.getKey(userId, integrationId, operationType);
+                const key = AuthFailureTracker.getKey(userId, integrationId, operationType, settingsId);
                 const value = await redisWrapper.client.get(key);
                 return value ? parseInt(value, 10) : 0;
             }
 
-            const failedOpsKey = AuthFailureTracker.getFailedOpsKey(userId, integrationId);
+            const failedOpsKey = AuthFailureTracker.getFailedOpsKey(userId, integrationId, settingsId);
             const members = await redisWrapper.client.sMembers(failedOpsKey);
             let total = 0;
             for (const op of members) {
                 const value = await redisWrapper.client.get(
-                    AuthFailureTracker.getKey(userId, integrationId, op)
+                    AuthFailureTracker.getKey(userId, integrationId, op, settingsId)
                 );
                 total += value ? parseInt(value, 10) : 0;
             }
@@ -347,6 +364,7 @@ export class AuthFailureTracker {
                     lastErrorMessage,
                     failedOperations,
                     ...(responseSummary ? { lastErrorResponse: responseSummary } : {}),
+                    ...(context.settingsId ? { settingsId: context.settingsId } : {}),
                     timestamp: new Date()
                 },
                 status: 'pending'
@@ -358,7 +376,7 @@ export class AuthFailureTracker {
             // dinleyicisindeki reset() kendi DB'sine (/0) gider ve bu anahtarlara ulasamaz. Sifirlanmazsa
             // kimlik degismeden yeniden aktif edilen entegrasyon ilk hatada (24 sa TTL boyunca) aninda
             // tekrar pasife duser. Outbox yazimi basarisizsa sayaclar korunur: sonraki hata publish'i yeniden dener.
-            await AuthFailureTracker.reset(context.userId, context.integrationId);
+            await AuthFailureTracker.reset(context.userId, context.integrationId, undefined, context.settingsId);
 
             logger.error(`AuthFailureTracker: THRESHOLD EXCEEDED — IntegrationAuthFailureExceeded event queued`, {
                 userId: context.userId,

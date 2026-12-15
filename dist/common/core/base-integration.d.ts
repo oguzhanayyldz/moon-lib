@@ -13,9 +13,17 @@ export declare abstract class BaseIntegration {
     getCredentials(): any;
     private static cacheMap;
     private static getOrCreateCache;
-    static getFromCache<T extends BaseIntegration>(this: (new () => T) & typeof BaseIntegration, userId: string, platformId: string): T | undefined;
-    static addToCache<T extends BaseIntegration>(this: (new () => T) & typeof BaseIntegration, userId: string, platformId: string, instance: T): void;
-    static invalidateCache(userId: string, platformId: string): void;
+    /**
+     * UC-4791: önbellek anahtarı. `settingsId` (bağlantı kimliği) yoksa BUGÜNKÜ anahtar `${userId}-${platformId}`
+     * aynen döner (yayında önbellek sıfırlanmasın); varsa kimlik eklenir ve her bağlantı ayrı örnek tutar.
+     * `invalidateUser` öneki (`${userId}-`) iki biçimi de kapsar.
+     */
+    static buildCacheKey(userId: string, platformId: string, settingsId?: string): string;
+    /** UC-4791: Redis token anahtarı; kimliksiz biçim bugünküyle aynı. */
+    static buildTokenKey(userId: string, platformId: string, settingsId?: string): string;
+    static getFromCache<T extends BaseIntegration>(this: (new () => T) & typeof BaseIntegration, userId: string, platformId: string, settingsId?: string): T | undefined;
+    static addToCache<T extends BaseIntegration>(this: (new () => T) & typeof BaseIntegration, userId: string, platformId: string, instance: T, settingsId?: string): void;
+    static invalidateCache(userId: string, platformId: string, settingsId?: string): void;
     static invalidateUserCache(userId: string): void;
     static getCacheStats(): {
         size: number;

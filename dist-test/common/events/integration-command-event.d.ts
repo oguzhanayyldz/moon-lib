@@ -9,6 +9,11 @@ export interface IntegrationCommandEvent {
         platform: ResourceName;
         command: string;
         integration?: string;
+        /**
+         * UC-4791: bağlantı kimliği (UserIntegrationSettings._id). İsteğe bağlı: eski yayıncılar göndermez.
+         * Yoksa yönlendirici tek bağlantıda bugünkü davranışı korur, birden çok bağlantıda açık hata verir.
+         */
+        settingsId?: string;
         params?: any;
         payload?: {
             credentials: Record<string, any>;

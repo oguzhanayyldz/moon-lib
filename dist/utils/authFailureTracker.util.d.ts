@@ -12,6 +12,11 @@ export interface AuthFailureTrackerContext {
      * KAC FARKLI operasyon turunun kendi auth esigini asmasi gerektigi. Varsayilan: 2
      */
     deactivationOperationThreshold?: number;
+    /**
+     * UC-4791: baglanti kimligi (UserIntegrationSettings._id). Verilirse sayaclar o baglantiya ozel tutulur
+     * (bir magazanin hatasi digerini kapatmaz); verilmezse bugunku anahtarlar aynen kullanilir.
+     */
+    settingsId?: string;
 }
 /**
  * Entegrasyon API client'larinda ardisik 401/403 auth hatalarini OPERASYON BAZINDA takip eder
@@ -41,11 +46,11 @@ export declare class AuthFailureTracker {
     /**
      * Operasyon bazli sayac key'i. operationType verilmezse OTHER bucket'ina dusler (geriye uyumlu).
      */
-    static getKey(userId: string, integrationId: string, operationType?: OperationType | string): string;
+    static getKey(userId: string, integrationId: string, operationType?: OperationType | string, settingsId?: string): string;
     /**
      * Esigini asan farkli operasyon turlerini tutan SET key'i (akilli pasiflestirme karari icin).
      */
-    static getFailedOpsKey(userId: string, integrationId: string): string;
+    static getFailedOpsKey(userId: string, integrationId: string, settingsId?: string): string;
     /**
      * 401/403 (ya da kesin kimlik sinyali) aldiginda ILGILI OPERASYONUN counter'ini artir.
      * `options.definite` true ise pasiflestirme icin tek operasyon turu yeter (UC-1268).
@@ -69,7 +74,7 @@ export declare class AuthFailureTracker {
      *  - operationType verilmezse: TUM operasyon sayaclarini + fail-eden-operasyonlar SET'ini temizler
      *    (entegrasyon pasiflestirme/reaktivasyon sirasinda temiz baslangic icin).
      */
-    static reset(userId: string, integrationId: string, operationType?: OperationType | string): Promise<void>;
+    static reset(userId: string, integrationId: string, operationType?: OperationType | string, settingsId?: string): Promise<void>;
     /**
      * UC-1310: UserIntegrationSettings olayindaki yeniden aktif edilen kayitlarin sayaclarini, CAGIRAN
      * servisin kendi Redis DB'sinde sifirlar. Her entegrasyon servisi farkli bir Redis DB'si kullanir;
@@ -93,7 +98,7 @@ export declare class AuthFailureTracker {
      *  - operationType verilirse: o operasyonun sayaci.
      *  - verilmezse: fail-eden tum operasyonlarin sayaclari toplami (best-effort aggregate).
      */
-    static get(userId: string, integrationId: string, operationType?: OperationType | string): Promise<number>;
+    static get(userId: string, integrationId: string, operationType?: OperationType | string, settingsId?: string): Promise<number>;
     /**
      * Threshold asildiginda IntegrationAuthFailureExceeded event'ini Outbox'a yaz.
      * AuthFailureTracker.initialize(connection) servis startup'inda cagrilmamissa

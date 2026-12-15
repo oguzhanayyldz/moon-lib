@@ -17,6 +17,8 @@ export interface InterpretedResponse {
 export interface IntegrationRequestLogAttrs extends BaseAttrs {
     integrationName: ResourceName;
     userId: string;
+    /** UC-4791: bağlantı kimliği (UserIntegrationSettings._id); eski kayıtlarda ve kimliksiz çağrıda yok. */
+    settingsId?: string;
     operationType?: OperationType;
     method: string;
     endpoint: string;
@@ -46,6 +48,7 @@ export interface IntegrationRequestLogAttrs extends BaseAttrs {
 export interface IntegrationRequestLogDoc extends BaseDoc {
     integrationName: ResourceName;
     userId: string;
+    settingsId?: string;
     operationType?: OperationType;
     method: string;
     endpoint: string;
