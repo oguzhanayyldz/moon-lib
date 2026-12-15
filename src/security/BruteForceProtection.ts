@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { RedisClientType } from 'redis';
 import { logger } from '../services/logger.service';
+import { getServiceSecurityLogger } from '../security-logger/SecurityLogger';
+import { SecurityEventType } from '../security-logger/SecurityEventTypes';
 
 export interface BruteForceConfig {
     maxAttempts?: number;
@@ -119,6 +121,8 @@ export class BruteForceProtection {
                     attempts,
                     blockDuration: this.config.blockDurationMs
                 });
+                // UC-4847: kalıcı güvenlik olayı (IP maskeli özetle)
+                getServiceSecurityLogger().logBruteForceAttempt(ip, '', attempts, true, this.config.blockDurationMs);
 
                 return {
                     allowed: false,
@@ -128,6 +132,12 @@ export class BruteForceProtection {
                     blockExpiresAt: new Date(Date.now() + this.config.blockDurationMs)
                 };
             }
+
+            // UC-4847: her başarısız giriş kalıcı güvenlik olayıdır
+            getServiceSecurityLogger().logSecurityEvent(SecurityEventType.AUTHENTICATION_FAILED, 'Failed login attempt', {
+                ipAddress: ip,
+                attemptCount: attempts
+            });
 
             return {
                 allowed: true,

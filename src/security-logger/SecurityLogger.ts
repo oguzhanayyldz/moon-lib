@@ -6,6 +6,49 @@ import {
     SecurityMetricsData,
     getEventSeverity
 } from './SecurityEventTypes';
+import { createHmac } from 'crypto';
+import { logger } from '../services/logger.service';
+import {
+    maskErrorText,
+    maskLogMessageText,
+    PERSONAL_DATA_MASK,
+    redactPersonalData,
+    redactPersonalDataText,
+    redactSensitiveFields,
+    redactSensitiveText,
+    sanitizeRequestUrl
+} from '../utils/logSafety.util';
+import { getSecurityEventSink, SecurityEventRecord } from './securityEventStore';
+
+const MAX_USER_AGENT_LENGTH = 256;
+const EMAIL_LIKE_PATTERN = /@/;
+
+/**
+ * IP, oturum kimliği ve e-posta biçimli kimlikler için karşılaştırılabilir özet anahtarı (UC-4847).
+ * Açık SECURITY_LOG_HASH_KEY yoksa her dağıtımda bulunan JWT_KEY'den HMAC ile türetilir (CSRF anahtarı
+ * deseni). Hiçbiri yoksa (yerel/test) değer özetlenmez, tamamen maskelenir.
+ */
+function resolveHashKey(): string | undefined {
+    const explicit = process.env.SECURITY_LOG_HASH_KEY;
+    if (explicit) return explicit;
+    const sessionKey = process.env.JWT_KEY;
+    return sessionKey ? createHmac('sha256', sessionKey).update('moon-security-log-v1').digest('hex') : undefined;
+}
+
+function hashIdentifier(prefix: string, value: string | undefined): string | undefined {
+    if (!value) return undefined;
+    const key = resolveHashKey();
+    if (!key) return PERSONAL_DATA_MASK;
+    return `${prefix}:${createHmac('sha256', key).update(value).digest('hex').slice(0, 16)}`;
+}
+
+function maskText(text: string): string {
+    return redactPersonalDataText(redactSensitiveText(maskLogMessageText(text)));
+}
+
+function maskStructured<T>(value: T): T {
+    return redactPersonalData(redactSensitiveFields(value));
+}
 
 /**
  * SecurityLogger - Centralized Security Event Logging Service
@@ -35,6 +78,19 @@ export class SecurityLogger {
         context: Partial<SecurityEventMetadata> = {},
         error?: Error
     ): void {
+        this.recordEvent(eventType, message, context, error, true);
+    }
+
+    /**
+     * `retain=false`: işletim kaydı (ör. metrics scrape bilgisi) — saklanmaz, yalnız debug düzeyinde yazılır.
+     */
+    private recordEvent(
+        eventType: SecurityEventType,
+        message: string,
+        context: Partial<SecurityEventMetadata>,
+        error: Error | undefined,
+        retain: boolean
+    ): void {
         const severity = getEventSeverity(eventType);
         const timestamp = new Date();
         const correlationId = this.generateCorrelationId();
@@ -63,7 +119,7 @@ export class SecurityLogger {
         }
         
         // Output structured log
-        this.outputStructuredLog(logEntry);
+        this.outputStructuredLog(logEntry, retain);
         
         // Collect metrics if collector is available
         if (this.metricsCollector) {
@@ -137,7 +193,8 @@ export class SecurityLogger {
             
         this.logSecurityEvent(
             eventType,
-            `Brute force ${isBlocked ? 'blocked' : 'attempt'}: ${attemptCount} attempts from ${ipAddress}`,
+            // IP mesaja yazılmaz (kişisel veri); kayıtta ipHash olarak bulunur
+            `Brute force ${isBlocked ? 'blocked' : 'attempt'}: ${attemptCount} attempts`,
             {
                 ipAddress,
                 userId,
@@ -251,13 +308,16 @@ export class SecurityLogger {
      * Create a convenience method for info logs
      */
     public info(message: string, context: Record<string, any> = {}): void {
-        this.logSecurityEvent(
+        // UC-4847: servisler bunu her metrics scrape'inde çağırıyor; güvenlik olayı değil, saklanmaz
+        this.recordEvent(
             SecurityEventType.SECURITY_AUDIT_LOG,
             message,
             {
                 severity: SecurityEventSeverity.LOW,
                 additionalData: context
-            }
+            },
+            undefined,
+            false
         );
     }
     
@@ -276,21 +336,71 @@ export class SecurityLogger {
         }
     }
     
-    private outputStructuredLog(logEntry: SecurityLogEntry): void {
-        const output = {
-            timestamp: logEntry.metadata.timestamp.toISOString(),
-            level: logEntry.level,
+    /**
+     * UC-4847: olayı maskeli kayda çevirir, stdout'a yazar ve (açıksa) kalıcı saklamaya gönderir.
+     * Önceden çıktı satırı yorumdaydı ve hiçbir olay hiçbir yere yazılmıyordu.
+     */
+    private outputStructuredLog(logEntry: SecurityLogEntry, retain: boolean): void {
+        // Güvenlik olayı kaydı çağıranın akışını ASLA bozmaz (ör. 401 yanıtı 500'e dönmemeli)
+        try {
+            const record = this.toRecord(logEntry);
+
+            if (!retain) {
+                logger.debug('security_event', record);
+                return;
+            }
+
+            logger[logEntry.level]('security_event', record);
+
+            const sink = getSecurityEventSink();
+            if (!sink) return;
+            // Yazım beklenmez: güvenlik olayı kaydı isteği yavaşlatmamalı
+            Promise.resolve(sink(record)).catch(error => this.reportSinkFailure(error));
+        } catch (error) {
+            this.reportSinkFailure(error);
+        }
+    }
+
+    private reportSinkFailure(error: unknown): void {
+        try {
+            logger.warn('Security event could not be persisted', { error: maskErrorText(String((error as Error)?.message ?? error)) });
+        } catch {
+            // günlükleyici de yoksa yapılacak bir şey yok
+        }
+    }
+
+    /** Maskeli kayıt: sır/token/parola ve ham kişisel veri (IP, e-posta) içermez; hata yığını yazılmaz. */
+    private toRecord(logEntry: SecurityLogEntry): SecurityEventRecord {
+        const metadata = logEntry.metadata;
+        const userId = metadata.userId
+            ? EMAIL_LIKE_PATTERN.test(metadata.userId) ? hashIdentifier('user', metadata.userId) : maskText(metadata.userId)
+            : undefined;
+        const record: SecurityEventRecord = {
+            occurredAt: metadata.timestamp,
             service: this.serviceName,
-            message: logEntry.message,
-            eventType: logEntry.metadata.eventType,
-            severity: logEntry.metadata.severity,
-            correlationId: logEntry.correlationId,
-            metadata: logEntry.metadata,
-            ...(logEntry.error && { error: logEntry.error })
+            eventType: metadata.eventType,
+            severity: metadata.severity,
+            level: logEntry.level,
+            message: maskText(logEntry.message),
+            correlationId: logEntry.correlationId ?? this.generateCorrelationId(),
+            requestId: metadata.requestId,
+            userId,
+            sessionHash: hashIdentifier('session', metadata.sessionId),
+            ipHash: hashIdentifier('ip', metadata.ipAddress),
+            userAgent: metadata.userAgent ? maskText(metadata.userAgent.slice(0, MAX_USER_AGENT_LENGTH)) : undefined,
+            endpoint: metadata.endpoint ? sanitizeRequestUrl(metadata.endpoint) : undefined,
+            httpMethod: metadata.httpMethod,
+            securityReason: metadata.securityReason ? maskText(metadata.securityReason) : undefined,
+            blockedReason: metadata.blockedReason ? maskText(metadata.blockedReason) : undefined,
+            attemptCount: metadata.attemptCount,
+            blockDuration: metadata.blockDuration,
+            additionalData: metadata.additionalData ? maskStructured(metadata.additionalData) : undefined,
+            error: logEntry.error
+                ? { name: logEntry.error.name, message: maskErrorText(logEntry.error.message) }
+                : undefined
         };
-        
-        // Output as JSON for log aggregation
-        // console.log(JSON.stringify(output));
+        // undefined alanlar Mongo'ya null olarak yazılmasın
+        return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined)) as SecurityEventRecord;
     }
     
     private collectMetrics(eventType: SecurityEventType, timestamp: Date): void {
@@ -338,6 +448,19 @@ export function createSecurityLogger(
     metricsCollector?: (metrics: SecurityMetricsData) => void
 ): SecurityLogger {
     return new SecurityLogger(serviceName, metricsCollector);
+}
+
+let serviceSecurityLogger: SecurityLogger | undefined;
+
+/**
+ * Bu sürecin servis adıyla (SERVICE_NAME, tüm dağıtımlarda tanımlı) güvenlik olayı yazıcısı.
+ * moon-lib'in kendi middleware'leri (brute-force, CSRF, NoSQL, yetki) bunu kullanır (UC-4847).
+ */
+export function getServiceSecurityLogger(): SecurityLogger {
+    if (!serviceSecurityLogger) {
+        serviceSecurityLogger = new SecurityLogger(process.env.SERVICE_NAME || 'unknown-service');
+    }
+    return serviceSecurityLogger;
 }
 
 // Export singleton instances for common services

@@ -5,6 +5,7 @@
  * Provides structured logging capabilities to replace console.error usage
  * and enable comprehensive security monitoring and alerting.
  */
-export { SecurityLogger, createSecurityLogger, authSecurityLogger, catalogSecurityLogger, ordersSecurityLogger, inventorySecurityLogger, productsSecurityLogger, pricingSecurityLogger, integrationSecurityLogger, cdnSecurityLogger, shopifySecurityLogger, trendyolSecurityLogger, hepsiburadaSecurityLogger, idefixSecurityLogger, ikasSecurityLogger, tsoftSecurityLogger, ciceksepetiSecurityLogger, woocommerceSecurityLogger } from './SecurityLogger';
+export { SecurityLogger, createSecurityLogger, getServiceSecurityLogger, authSecurityLogger, catalogSecurityLogger, ordersSecurityLogger, inventorySecurityLogger, productsSecurityLogger, pricingSecurityLogger, integrationSecurityLogger, cdnSecurityLogger, shopifySecurityLogger, trendyolSecurityLogger, hepsiburadaSecurityLogger, idefixSecurityLogger, ikasSecurityLogger, tsoftSecurityLogger, ciceksepetiSecurityLogger, woocommerceSecurityLogger } from './SecurityLogger';
 export { SecurityEventType, SecurityEventSeverity, SecurityEventMetadata, SecurityLogEntry, SecurityMetricsData, getEventSeverity } from './SecurityEventTypes';
+export { SECURITY_EVENT_RETENTION_DAYS, SECURITY_EVENT_TTL_SECONDS, SECURITY_EVENT_COLLECTION, SECURITY_EVENT_TTL_INDEX, SecurityEventRecord, SecurityEventSink, setSecurityEventSink, getSecurityEventSink, ensureSecurityEventTtlIndex, enableSecurityEventPersistence } from './securityEventStore';
 //# sourceMappingURL=index.d.ts.map

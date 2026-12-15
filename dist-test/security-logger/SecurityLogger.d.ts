@@ -15,6 +15,10 @@ export declare class SecurityLogger {
      */
     logSecurityEvent(eventType: SecurityEventType, message: string, context?: Partial<SecurityEventMetadata>, error?: Error): void;
     /**
+     * `retain=false`: işletim kaydı (ör. metrics scrape bilgisi) — saklanmaz, yalnız debug düzeyinde yazılır.
+     */
+    private recordEvent;
+    /**
      * Log rate limiting violations
      */
     logRateLimitViolation(ipAddress: string, endpoint: string, currentCount: number, maxAllowed: number, windowMs: number, additionalContext?: Record<string, any>): void;
@@ -51,12 +55,24 @@ export declare class SecurityLogger {
      */
     info(message: string, context?: Record<string, any>): void;
     private mapSeverityToLogLevel;
+    /**
+     * UC-4847: olayı maskeli kayda çevirir, stdout'a yazar ve (açıksa) kalıcı saklamaya gönderir.
+     * Önceden çıktı satırı yorumdaydı ve hiçbir olay hiçbir yere yazılmıyordu.
+     */
     private outputStructuredLog;
+    private reportSinkFailure;
+    /** Maskeli kayıt: sır/token/parola ve ham kişisel veri (IP, e-posta) içermez; hata yığını yazılmaz. */
+    private toRecord;
     private collectMetrics;
     private generateCorrelationId;
     private sanitizeRequestData;
 }
 export declare function createSecurityLogger(serviceName: string, metricsCollector?: (metrics: SecurityMetricsData) => void): SecurityLogger;
+/**
+ * Bu sürecin servis adıyla (SERVICE_NAME, tüm dağıtımlarda tanımlı) güvenlik olayı yazıcısı.
+ * moon-lib'in kendi middleware'leri (brute-force, CSRF, NoSQL, yetki) bunu kullanır (UC-4847).
+ */
+export declare function getServiceSecurityLogger(): SecurityLogger;
 export declare const authSecurityLogger: SecurityLogger;
 export declare const catalogSecurityLogger: SecurityLogger;
 export declare const ordersSecurityLogger: SecurityLogger;

@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createLenientBruteForceProtection = exports.createStrictBruteForceProtection = exports.createBruteForceProtection = exports.BruteForceProtection = void 0;
 const logger_service_1 = require("../services/logger.service");
+const SecurityLogger_1 = require("../security-logger/SecurityLogger");
+const SecurityEventTypes_1 = require("../security-logger/SecurityEventTypes");
 /**
  * Brute force protection service for preventing automated attacks.
  *
@@ -83,6 +85,8 @@ class BruteForceProtection {
                     attempts,
                     blockDuration: this.config.blockDurationMs
                 });
+                // UC-4847: kalıcı güvenlik olayı (IP maskeli özetle)
+                (0, SecurityLogger_1.getServiceSecurityLogger)().logBruteForceAttempt(ip, '', attempts, true, this.config.blockDurationMs);
                 return {
                     allowed: false,
                     attemptsRemaining: 0,
@@ -91,6 +95,11 @@ class BruteForceProtection {
                     blockExpiresAt: new Date(Date.now() + this.config.blockDurationMs)
                 };
             }
+            // UC-4847: her başarısız giriş kalıcı güvenlik olayıdır
+            (0, SecurityLogger_1.getServiceSecurityLogger)().logSecurityEvent(SecurityEventTypes_1.SecurityEventType.AUTHENTICATION_FAILED, 'Failed login attempt', {
+                ipAddress: ip,
+                attemptCount: attempts
+            });
             return {
                 allowed: true,
                 attemptsRemaining: this.config.maxAttempts - attempts,
