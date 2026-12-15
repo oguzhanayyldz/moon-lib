@@ -7,6 +7,7 @@
 
 import { CommonProductExport } from "../interfaces/product-export.interface";
 import { OrderStatus } from "../events/types/order-status";
+import { FulfilledBy } from "./fulfilled-by";
 
 // === Kargo & Fatura Parametre Tipleri ===
 
@@ -21,6 +22,8 @@ export interface SendTrackingParams {
     cargoCompany?: string;
     /** Kargoya verilme tarihi (ISO 8601) */
     shippedDate?: string;
+    /** UC-4819: siparişi kim gönderiyor; `marketplace` ise entegrasyon kargo bildirimi yapmaz. Yoksa platforma sorulabilir */
+    fulfilledBy?: FulfilledBy;
 }
 
 export interface GetShippingLabelParams {
@@ -113,6 +116,8 @@ export interface UpdateOrderStatusParams {
     estimatedArrivalDate?: string;
     receivedDate?: string;
     receivedBy?: string;
+    /** UC-4819: bkz. `SendTrackingParams.fulfilledBy` */
+    fulfilledBy?: FulfilledBy;
 }
 
 // === Sipariş Oluşturma Sonrası İşlem Parametreleri ===

@@ -2,6 +2,7 @@ import { OrderStatus } from "../events/types/order-status";
 import { OrderType } from "../events/types/order-type";
 import { PaymentType } from "../events/types/payment-type";
 import { CostSource } from "../types/cost-source";
+import { FulfilledBy } from "../types/fulfilled-by";
 import { LineDiscountBasis, OrderDiscountBasis } from "../types/amount-contract";
 import { CurrencyCode } from "../types/currency-code";
 import { ResourceName } from "../types/resourceName";
@@ -33,6 +34,8 @@ export interface OrderIntegrationCreated {
      * vermiyorsa HİÇ gönderilmez (anahtar yok) → orders dokunmaz.
      */
     dueDate?: Date | string;
+    /** UC-4809: siparişi kim gönderiyor (Amazon FBA = `marketplace`). Ayrımı olmayan platform göndermez */
+    fulfilledBy?: FulfilledBy;
     currency: CurrencyCode;
     orderProducts: OrderIntegrationProductCreted[];
     fields?: Record<string, any>;
