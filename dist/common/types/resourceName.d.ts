@@ -13,6 +13,7 @@ export declare enum ResourceName {
     Yurtici = "Yurtici",
     HepsiJet = "HepsiJet",
     Mng = "Mng",
+    Surat = "Surat",
     Ikas = "Ikas",
     IdeaSoft = "IdeaSoft",
     TSoft = "T-Soft",
