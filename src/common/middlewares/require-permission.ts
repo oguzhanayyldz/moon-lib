@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { UserPayload, hasPermission } from './current-user';
 import { logger } from '../../services/logger.service';
+import { getServiceSecurityLogger } from '../../security-logger/SecurityLogger';
+import { SecurityEventType } from '../../security-logger/SecurityEventTypes';
 
 /**
  * Basit ve Merkezi Permission Middleware Sistemi
@@ -35,6 +37,15 @@ export const requirePermission = (resource: string, action: string, options?: {
             if (logAccess) {
                 logger.warn(`Permission denied: User ${currentUser.id} (role: ${currentUser.role}) attempted ${action} on ${resource}`);
             }
+            // UC-4847: yetki reddi her zaman kalıcı güvenlik olayıdır (logAccess yalnız stdout satırını açar/kapatır)
+            getServiceSecurityLogger().logSecurityEvent(SecurityEventType.AUTHORIZATION_FAILED, 'Permission denied', {
+                userId: currentUser.id,
+                endpoint: req.originalUrl,
+                httpMethod: req.method,
+                ipAddress: req.ip,
+                securityReason: 'insufficient_permissions',
+                additionalData: { resource, action, role: currentUser.role }
+            });
             
             return res.status(403).json({
                 errors: [{

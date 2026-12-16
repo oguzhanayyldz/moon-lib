@@ -24,6 +24,7 @@ const integrationCategoryAttributes_schema_1 = require("./models/integrationCate
 const integrationRequestLog_schema_1 = require("./models/integrationRequestLog.schema");
 const retentionTtlIndex_1 = require("./models/retentionTtlIndex");
 const logger_service_1 = require("./services/logger.service");
+const securityEventStore_1 = require("./security-logger/securityEventStore");
 // Models
 __exportStar(require("./models/base/base.schema"), exports);
 __exportStar(require("./models/outbox.schema"), exports);
@@ -75,6 +76,7 @@ __exportStar(require("./common/enums/hepsijet-status.enum"), exports);
 __exportStar(require("./common/constants/integration-commands"), exports);
 __exportStar(require("./common/constants/command-item-summary"), exports);
 __exportStar(require("./common/constants/cargo-label-support.constants"), exports);
+__exportStar(require("./common/constants/amazon-marketplaces.constants"), exports);
 // Security
 __exportStar(require("./security/SecurityValidator"), exports);
 __exportStar(require("./security/RateLimiter"), exports);
@@ -215,6 +217,8 @@ const initializeModels = (connection) => {
     (0, excelJob_schema_1.createExcelJobModel)(connection);
     // UC-1056: OUTBOX_RETENTION_DAYS / DEADLETTER_RETENTION_DAYS tanımlıysa saklama TTL'i
     (0, retentionTtlIndex_1.ensureRetentionTtlIndexes)(connection, logger_service_1.logger);
+    // UC-4847: güvenlik olayları bu servisin veritabanında 400 gün (TTL) saklanır
+    void (0, securityEventStore_1.enableSecurityEventPersistence)(connection, logger_service_1.logger);
 };
 exports.initializeModels = initializeModels;
 const initializeModelsForIntegration = (connection) => {
@@ -227,6 +231,8 @@ const initializeModelsForIntegration = (connection) => {
     (0, integrationRequestLog_schema_1.createIntegrationRequestLogModel)(connection);
     // UC-1056: OUTBOX_RETENTION_DAYS / DEADLETTER_RETENTION_DAYS tanımlıysa saklama TTL'i
     (0, retentionTtlIndex_1.ensureRetentionTtlIndexes)(connection, logger_service_1.logger);
+    // UC-4847: güvenlik olayları bu servisin veritabanında 400 gün (TTL) saklanır
+    void (0, securityEventStore_1.enableSecurityEventPersistence)(connection, logger_service_1.logger);
     // UC-962: istek loglarına 7 günlük TTL — başlangıcı bekletmez, hata servisi durdurmaz
     (0, integrationRequestLog_schema_1.ensureIntegrationRequestLogTtlIndex)(connection)
         .then(result => logger_service_1.logger.info(`Integration request log TTL index: ${result}`))

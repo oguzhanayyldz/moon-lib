@@ -8,6 +8,7 @@ import { createIntegrationCategoryAttributesModel } from './models/integrationCa
 import { createIntegrationRequestLogModel, ensureIntegrationRequestLogTtlIndex } from './models/integrationRequestLog.schema';
 import { ensureRetentionTtlIndexes } from './models/retentionTtlIndex';
 import { logger as moonLogger } from './services/logger.service';
+import { enableSecurityEventPersistence } from './security-logger/securityEventStore';
 
 // Models
 export * from './models/base/base.schema';
@@ -65,6 +66,7 @@ export * from './common/enums/hepsijet-status.enum';
 export * from './common/constants/integration-commands';
 export * from './common/constants/command-item-summary';
 export * from './common/constants/cargo-label-support.constants';
+export * from './common/constants/amazon-marketplaces.constants';
 
 // Security
 export * from './security/SecurityValidator';
@@ -217,6 +219,8 @@ export const initializeModels = (connection: mongoose.Connection): void => {
     createExcelJobModel(connection);
     // UC-1056: OUTBOX_RETENTION_DAYS / DEADLETTER_RETENTION_DAYS tanımlıysa saklama TTL'i
     ensureRetentionTtlIndexes(connection, moonLogger);
+    // UC-4847: güvenlik olayları bu servisin veritabanında 400 gün (TTL) saklanır
+    void enableSecurityEventPersistence(connection, moonLogger);
 };
 
 export const initializeModelsForIntegration = (connection: mongoose.Connection): void => {
@@ -229,6 +233,8 @@ export const initializeModelsForIntegration = (connection: mongoose.Connection):
     createIntegrationRequestLogModel(connection);
     // UC-1056: OUTBOX_RETENTION_DAYS / DEADLETTER_RETENTION_DAYS tanımlıysa saklama TTL'i
     ensureRetentionTtlIndexes(connection, moonLogger);
+    // UC-4847: güvenlik olayları bu servisin veritabanında 400 gün (TTL) saklanır
+    void enableSecurityEventPersistence(connection, moonLogger);
     // UC-962: istek loglarına 7 günlük TTL — başlangıcı bekletmez, hata servisi durdurmaz
     ensureIntegrationRequestLogTtlIndex(connection)
         .then(result => moonLogger.info(`Integration request log TTL index: ${result}`))

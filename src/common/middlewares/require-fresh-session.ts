@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { NotAuthorizedError } from '../errors/not-authorized-error';
 import { ServiceUnavailableError } from '../errors/service-unavailable-error';
 import { logger } from '../../services/logger.service';
+import { getServiceSecurityLogger } from '../../security-logger/SecurityLogger';
+import { SecurityEventType } from '../../security-logger/SecurityEventTypes';
 
 /**
  * Hesap duzeyindeki oturum iptalini auth disindaki servislerde uygular
@@ -120,6 +122,14 @@ export const requireFreshSession = (lookup: SessionRevocationLookup, options: Re
         const sessionStartedAt = tokenSessionStartedAt(user) ?? Number.NEGATIVE_INFINITY;
         if (startedBeforeRevocation(holder.sessionsRevokedAt, sessionStartedAt)) {
             logger.info(`[requireFreshSession] Session predates account-wide revocation: ${holderId}`);
+            // UC-4847: iptal edilmiş oturumla gelen istek kalıcı güvenlik olayıdır
+            getServiceSecurityLogger().logSecurityEvent(SecurityEventType.AUTHENTICATION_FAILED, 'Revoked session rejected', {
+                userId: user.id,
+                endpoint: req.originalUrl,
+                httpMethod: req.method,
+                ipAddress: req.ip,
+                securityReason: 'session_revoked'
+            });
             return next(new NotAuthorizedError());
         }
 

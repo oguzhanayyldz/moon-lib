@@ -9,6 +9,7 @@
 export {
     SecurityLogger,
     createSecurityLogger,
+    getServiceSecurityLogger,
     authSecurityLogger,
     catalogSecurityLogger,
     ordersSecurityLogger,
@@ -35,3 +36,17 @@ export {
     SecurityMetricsData,
     getEventSeverity
 } from './SecurityEventTypes';
+
+// UC-4847: güvenlik olaylarının ≥ 12 ay TTL'li Mongo saklaması
+export {
+    SECURITY_EVENT_RETENTION_DAYS,
+    SECURITY_EVENT_TTL_SECONDS,
+    SECURITY_EVENT_COLLECTION,
+    SECURITY_EVENT_TTL_INDEX,
+    SecurityEventRecord,
+    SecurityEventSink,
+    setSecurityEventSink,
+    getSecurityEventSink,
+    ensureSecurityEventTtlIndex,
+    enableSecurityEventPersistence
+} from './securityEventStore';
