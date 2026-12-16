@@ -4,6 +4,8 @@ exports.requireRelatedProductsCreate = exports.requireRelatedProductsRead = expo
 exports.requireFulfillmentDelete = exports.requireFulfillmentUpdate = exports.requireFulfillmentCreate = exports.requireFulfillmentRead = exports.requireFulfillment = exports.requireSettingsUpdate = exports.requireSettingsRead = exports.requireAnalyticsRead = exports.requireSubUsersDelete = exports.requireSubUsersUpdate = exports.requireSubUsersCreate = exports.requireSubUsersRead = exports.requireCatalogsDelete = exports.requireCatalogsUpdate = exports.requireCatalogsCreate = exports.requireCatalogsRead = exports.requireIntegrationsDelete = exports.requireIntegrationsUpdate = exports.requireIntegrationsCreate = exports.requireIntegrationsRead = exports.requirePricingDelete = exports.requirePricingUpdate = exports.requirePricingCreate = exports.requirePricingRead = exports.requireRelatedProductsDelete = exports.requireRelatedProductsUpdate = void 0;
 const current_user_1 = require("./current-user");
 const logger_service_1 = require("../../services/logger.service");
+const SecurityLogger_1 = require("../../security-logger/SecurityLogger");
+const SecurityEventTypes_1 = require("../../security-logger/SecurityEventTypes");
 /**
  * Basit ve Merkezi Permission Middleware Sistemi
  * Generic factory function ile tüm permission kontrolü
@@ -29,6 +31,15 @@ const requirePermission = (resource, action, options) => {
             if (logAccess) {
                 logger_service_1.logger.warn(`Permission denied: User ${currentUser.id} (role: ${currentUser.role}) attempted ${action} on ${resource}`);
             }
+            // UC-4847: yetki reddi her zaman kalıcı güvenlik olayıdır (logAccess yalnız stdout satırını açar/kapatır)
+            (0, SecurityLogger_1.getServiceSecurityLogger)().logSecurityEvent(SecurityEventTypes_1.SecurityEventType.AUTHORIZATION_FAILED, 'Permission denied', {
+                userId: currentUser.id,
+                endpoint: req.originalUrl,
+                httpMethod: req.method,
+                ipAddress: req.ip,
+                securityReason: 'insufficient_permissions',
+                additionalData: { resource, action, role: currentUser.role }
+            });
             return res.status(403).json({
                 errors: [{
                         message: errorMessage || `Insufficient permissions for ${action} on ${resource}`,
