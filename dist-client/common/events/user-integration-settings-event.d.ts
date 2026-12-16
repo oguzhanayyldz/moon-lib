@@ -222,4 +222,18 @@ export interface UserIntegrationSettingsData {
      * yoksa "yeniden aktivasyon degil" sayilir.
      */
     reactivated?: boolean;
+    /**
+     * UC-4846: bağlantının kullanıcıya görünen takma adı (örn. "Trendyol Almanya").
+     * Opsiyonel ve eklemeli: alanı bilmeyen yayıncı/dinleyici etkilenmez; yoksa kopya mevcut değerini korur.
+     */
+    alias?: string;
+    /**
+     * UC-4846: platformdaki mağaza/satıcı/ülke kimliği (Trendyol satıcı no, Amazon için `marketplaceId:sellerId`).
+     * Aynı kullanıcı + platform + storeId ikinci kez bağlanamaz. Opsiyonel; yoksa kopya mevcut değerini korur.
+     */
+    storeId?: string;
+    /**
+     * UC-4846: kullanıcı başına platformda tek birincil bağlantı. Yoksa (eski kayıt/eski yayıncı) birincil sayılır.
+     */
+    isPrimary?: boolean;
 }

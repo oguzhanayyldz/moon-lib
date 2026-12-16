@@ -32,6 +32,7 @@ import {
     ProductCostUpdatedEvent,
     OrderProductCostAssignedEvent,
     MarketplaceSettlementsFetchedEvent,
+    FbaStockReportedEvent,
     ProductErpIdUpdatedEvent,
     ProductStockIntegrationUpdatedEvent,
     CatalogMappingCreatedEvent,
@@ -92,6 +93,7 @@ interface EventPayloadMap {
     [Subjects.ProductCostUpdated]: ProductCostUpdatedEvent['data'];
     [Subjects.OrderProductCostAssigned]: OrderProductCostAssignedEvent['data'];
     [Subjects.MarketplaceSettlementsFetched]: MarketplaceSettlementsFetchedEvent['data'];
+    [Subjects.FbaStockReported]: FbaStockReportedEvent['data'];
     [Subjects.ProductErpIdUpdated]: ProductErpIdUpdatedEvent['data'];
     // Combination/PPL/RPL outbox type'ları kaldırıldı (issue #507)
     [Subjects.UserCreated]: UserCreatedEvent['data'];
@@ -285,6 +287,7 @@ export function getEventPriority(eventType: string): number {
         // Priority 4: Integration Data
         [Subjects.ProductPriceIntegrationUpdated]: 4,
         [Subjects.ProductStockIntegrationUpdated]: 4,
+        [Subjects.FbaStockReported]: 4,
         [Subjects.ProductImageIntegrationUpdated]: 4,
         [Subjects.ProductIntegrationCreated]: 4,
         [Subjects.ProductIntegrationSynced]: 4,

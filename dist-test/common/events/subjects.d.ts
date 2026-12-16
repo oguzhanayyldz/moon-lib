@@ -80,6 +80,7 @@ export declare enum Subjects {
     ProductCostUpdated = "product:cost:updated",
     OrderProductCostAssigned = "order:product:cost:assigned",
     MarketplaceSettlementsFetched = "marketplace:settlements:fetched",
+    FbaStockReported = "fba:stock:reported",
     NewsletterEmailRequested = "newsletter:email:requested"
 }
 //# sourceMappingURL=subjects.d.ts.map
