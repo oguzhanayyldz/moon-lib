@@ -125,6 +125,10 @@ export enum Subjects {
     // Dinleyen: orders (kalem komisyonunu kesin tutarla kumulatif yazar, tahmini ezer).
     MarketplaceSettlementsFetched = "marketplace:settlements:fetched",
 
+    // Amazon deposundaki (FBA) stok okundu (UC-4818). amazon -> inventory (salt okunur FBA deposu).
+    // `ProductStockIntegrationUpdated` KULLANILMAZ: o olay adedi kullanicinin kendi rafina yazar.
+    FbaStockReported = "fba:stock:reported",
+
     // Newsletter (issue #611)
     // auth → notification: bulten abonesine tek bir mail gonderilecek.
     // NotificationCreated YENIDEN KULLANILMADI: onun payload'i userId zorunlu kilar ve

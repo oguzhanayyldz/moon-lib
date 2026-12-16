@@ -29,6 +29,7 @@ import { ProductPriceUpdatedPublisher } from '../events/publishers/productPriceU
 import { ProductCostUpdatedPublisher } from '../events/publishers/productCostUpdated.publisher';
 import { OrderProductCostAssignedPublisher } from '../events/publishers/orderProductCostAssigned.publisher';
 import { MarketplaceSettlementsFetchedPublisher } from '../events/publishers/marketplaceSettlementsFetched.publisher';
+import { FbaStockReportedPublisher } from '../events/publishers/fbaStockReported.publisher';
 import { ProductErpIdUpdatedPublisher } from '../events/publishers/productErpIdUpdated.publisher';
 import { ProductStockIntegrationUpdatedPublisher } from '../events/publishers/productStockIntegrationUpdated.publisher';
 import { ProductImageIntegrationUpdatedPublisher } from '../events/publishers/productImageIntegrationUpdated.publisher';
@@ -1207,6 +1208,10 @@ export class EventPublisherJob {
                     break;
             case Subjects.OrderProductCostAssigned:
                 await new OrderProductCostAssignedPublisher(this.natsClient)
+                    .publish(event.payload);
+                    break;
+            case Subjects.FbaStockReported:
+                await new FbaStockReportedPublisher(this.natsClient)
                     .publish(event.payload);
                     break;
             case Subjects.MarketplaceSettlementsFetched:
