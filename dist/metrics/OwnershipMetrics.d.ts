@@ -16,7 +16,7 @@ export declare class OwnershipMetrics {
     /**
      * Sahiplik reddi sayacı (Counter). Labels: service, resource
      */
-    static readonly ownershipDeniedTotal: Counter<"service" | "resource">;
+    static readonly ownershipDeniedTotal: Counter<"resource" | "service">;
     static getRegistry(): Registry;
     /** Test amaçlı; üretim kodunda kullanılmaz. */
     static reset(): void;
