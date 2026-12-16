@@ -160,6 +160,10 @@ export interface OrderUpdated {
     returnedAt?: Date;
     /** UC-4809: siparişi kim gönderiyor (bkz. `OrderCreated.fulfilledBy`); yük taşımıyorsa kopya eskiyi korur */
     fulfilledBy?: FulfilledBy;
+    /** UC-4842: bkz. `OrderCreated.settingsId`; yük taşımıyorsa kopya eskiyi korur */
+    settingsId?: string;
+    /** UC-4842: bkz. `OrderCreated.keySettingsId`; yük taşımıyorsa kopya eskiyi korur */
+    keySettingsId?: string;
     currency?: CurrencyCode;
     uniqueCode?: string | null;
     deleted?: boolean;

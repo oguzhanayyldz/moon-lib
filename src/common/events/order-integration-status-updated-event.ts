@@ -10,5 +10,7 @@ export interface OrderIntegrationStatusUpdatedEvent {
         orders: OrderIntegrationStatusUpdated[];
         source?: ResourceName;
         timestamp?: Date;
+        /** UC-4842: durumların çekildiği mağaza bağlantısı (`UserIntegrationSettings` kimliği). Yoksa tek mağaza davranışı. */
+        settingsId?: string;
     }
 }

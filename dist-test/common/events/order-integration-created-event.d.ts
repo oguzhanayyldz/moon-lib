@@ -16,6 +16,8 @@ export interface OrderIntegrationCreatedEvent {
          * önce doğrular, sonra eski siparişi siler (EntityDeleted `reason: 'refetch'`) ve yenisini yaratır. Yoksa normal alım.
          */
         refetch?: boolean;
+        /** UC-4842: partinin çekildiği mağaza bağlantısı (`UserIntegrationSettings` kimliği). Yoksa tek mağaza davranışı. */
+        settingsId?: string;
     };
 }
 //# sourceMappingURL=order-integration-created-event.d.ts.map
