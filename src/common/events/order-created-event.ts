@@ -161,6 +161,13 @@ export interface OrderCreated {
     returnedAt?: Date;
     /** UC-4809: siparişi kim gönderiyor; `marketplace` ise yerel stok, toplama ve kargoya girmez. Boşsa eski davranış */
     fulfilledBy?: FulfilledBy;
+    /** UC-4842: siparişin geldiği mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa bilinmiyor (eski kayıt, elle sipariş) */
+    settingsId?: string;
+    /**
+     * UC-4842: sipariş tekil anahtarına giren bağlantı kimliği. Yalnız EK mağaza bağlantısından doğan siparişte dolu, doğuştan sonra
+     * değişmez. Kopya anahtarı aynı formülle üretsin ve aynı numaralı siparişleri mağazaya göre ayırsın diye taşınır.
+     */
+    keySettingsId?: string;
     currency: CurrencyCode;
     uniqueCode?: string | null;
     orderProducts?: OrderProductCretedEvent[];

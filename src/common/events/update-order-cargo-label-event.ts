@@ -18,6 +18,8 @@ export interface UpdateOrderCargoLabelEvent {
     data: {
         userId: string;
         integrationId: string;
+        /** UC-4842: etiketin çekildiği mağaza bağlantısı (`UserIntegrationSettings` kimliği). Yoksa tek mağaza davranışı. */
+        settingsId?: string;
 
         // Sipariş tanımlayıcıları - platform'a göre biri kullanılır
         orderNumber?: string;           // Hepsiburada için

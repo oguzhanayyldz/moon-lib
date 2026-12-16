@@ -17,6 +17,8 @@ export interface UpdateOrderCargoLabelEvent {
     data: {
         userId: string;
         integrationId: string;
+        /** UC-4842: etiketin çekildiği mağaza bağlantısı (`UserIntegrationSettings` kimliği). Yoksa tek mağaza davranışı. */
+        settingsId?: string;
         orderNumber?: string;
         shipmentPackageId?: number;
         purchaseNumber?: string;
