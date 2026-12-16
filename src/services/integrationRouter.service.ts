@@ -32,6 +32,7 @@ export class IntegrationRouter {
         [ResourceName.N11]: IntegrationType.MarketPlace,
         [ResourceName.CicekSepeti]: IntegrationType.MarketPlace,
         [ResourceName.Pazarama]: IntegrationType.MarketPlace,
+        [ResourceName.Koctas]: IntegrationType.MarketPlace,
         [ResourceName.PttAvm]: IntegrationType.MarketPlace,
         [ResourceName.Ebay]: IntegrationType.MarketPlace,
         [ResourceName.Etsy]: IntegrationType.MarketPlace,
