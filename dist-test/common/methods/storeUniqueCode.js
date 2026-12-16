@@ -13,10 +13,13 @@ const core_1 = require("./core");
  *  - catalog `catalogMapping.schema.ts`: user, integrationName, product, combination, parentMapping
  *  - pricing `price.schema.ts` ve `productPriceIntegrationUpdated.listener.ts`: user, product, combination, integrationName
  */
+// UC-5095 (INC-5082 B1): kimlik dize, ObjectId, `{ _id }` ya da populate edilmiş kayıt olabilir. `String()` nesneyi
+// `[object Object]` yapıp KALICI tekil anahtarı bozardı; `createUniqueCode`'un da kullandığı `getRefDataId` kimliği çıkarır.
+// Kimliği çözülemeyen nesnede `getRefDataId` hata verir (sessizce bozuk anahtar yazmaktan iyidir).
 const cleanSettingsId = (settingsId) => {
     if (settingsId === undefined || settingsId === null)
         return undefined;
-    const text = String(settingsId).trim();
+    const text = (0, core_1.getRefDataId)(settingsId).trim();
     return text === '' ? undefined : text;
 };
 /** CatalogMapping tekil anahtarı. Kimliksiz girdide eski `createUniqueCode` formülüyle aynıdır. */
