@@ -161,6 +161,13 @@ export interface OrderCreated {
     returnedAt?: Date;
     /** UC-4809: siparişi kim gönderiyor; `marketplace` ise yerel stok, toplama ve kargoya girmez. Boşsa eski davranış */
     fulfilledBy?: FulfilledBy;
+    /**
+     * UC-4931: `unknown` siparişte kullanıcının «ben gönderiyorum» onayı. Yoksa otomatik gönderi, iş paketi ve paketleme
+     * durur (`isFulfillmentUnconfirmed`). Onay `fulfilledBy`'ı EZMEZ, geri alınmaz; orders yazar, kopyalar taşır.
+     */
+    fulfillmentConfirmedAt?: Date;
+    /** UC-4931: onaylayan kişinin kullanıcı kimliği (alt kullanıcıda kendi kimliği) */
+    fulfillmentConfirmedBy?: string;
     /** UC-4842: siparişin geldiği mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa bilinmiyor (eski kayıt, elle sipariş) */
     settingsId?: string;
     /**
