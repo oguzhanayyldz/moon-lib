@@ -1,4 +1,4 @@
-import { createUniqueCode } from './core';
+import { createUniqueCode, getRefDataId } from './core';
 
 /**
  * UC-5082: eşleşme ve fiyat tekil anahtarlarının tek kaynağı (UC-4798).
@@ -12,9 +12,12 @@ import { createUniqueCode } from './core';
  *  - pricing `price.schema.ts` ve `productPriceIntegrationUpdated.listener.ts`: user, product, combination, integrationName
  */
 
+// UC-5095 (INC-5082 B1): kimlik dize, ObjectId, `{ _id }` ya da populate edilmiş kayıt olabilir. `String()` nesneyi
+// `[object Object]` yapıp KALICI tekil anahtarı bozardı; `createUniqueCode`'un da kullandığı `getRefDataId` kimliği çıkarır.
+// Kimliği çözülemeyen nesnede `getRefDataId` hata verir (sessizce bozuk anahtar yazmaktan iyidir).
 const cleanSettingsId = (settingsId: unknown): string | undefined => {
     if (settingsId === undefined || settingsId === null) return undefined;
-    const text = String(settingsId).trim();
+    const text = getRefDataId(settingsId).trim();
     return text === '' ? undefined : text;
 };
 

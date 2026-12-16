@@ -1,3 +1,4 @@
+import { ObjectId } from 'bson';
 import { createUniqueCode, mappingUniqueCode, priceUniqueCode } from '../common';
 
 // Kaynak formüllerin birebir kopyası (origin/main): kimliksiz girdide yardımcı bunlarla aynı çıktıyı vermeli.
@@ -89,5 +90,69 @@ describe('priceUniqueCode (UC-5082)', () => {
         const b = priceUniqueCode({ ...g, settingsId: 'mağaza-b' });
         const birincil = priceUniqueCode(g);
         expect(new Set([a, b, birincil]).size).toBe(3);
+    });
+});
+
+// UC-5095 (INC-5082 B1): kimlik nesne / ObjectId / populate edilmiş kayıt olarak gelirse anahtara
+// `[object Object]` yazılmamalı; çıktı düz dize kimlikle BİREBİR aynı olmalı (getRefDataId).
+describe('settingsId farklı biçimlerde (UC-5095, B1)', () => {
+    const girdiMap = { user: U, integrationName: 'amazon', product: P };
+    const girdiPrice = { user: U, product: P, integrationName: 'amazon' };
+
+    const biçimler: Array<{ ad: string; deger: any }> = [
+        { ad: 'nesne { _id: dize }', deger: { _id: S } },
+        { ad: 'nesne { _id: ObjectId }', deger: { _id: new ObjectId(S) } },
+        { ad: 'ObjectId', deger: new ObjectId(S) },
+        { ad: 'populate edilmiş kayıt (id + _id + alanlar)', deger: { id: S, _id: new ObjectId(S), alias: 'Amazon DE', isPrimary: false } },
+        { ad: 'populate edilmiş kayıt (yalnız _id + alanlar)', deger: { _id: new ObjectId(S), alias: 'Amazon DE' } },
+    ];
+
+    it.each(biçimler)('mappingUniqueCode: $ad düz dize kimlikle aynı anahtarı üretir', ({ deger }) => {
+        const beklenen = mappingUniqueCode({ ...girdiMap, settingsId: S });
+        const sonuc = mappingUniqueCode({ ...girdiMap, settingsId: deger });
+        expect(sonuc).not.toContain('[object');
+        expect(sonuc).toBe(beklenen);
+    });
+
+    it.each(biçimler)('priceUniqueCode: $ad düz dize kimlikle aynı anahtarı üretir', ({ deger }) => {
+        const beklenen = priceUniqueCode({ ...girdiPrice, settingsId: S });
+        const sonuc = priceUniqueCode({ ...girdiPrice, settingsId: deger });
+        expect(sonuc).not.toContain('[object');
+        expect(sonuc).toBe(beklenen);
+    });
+
+    it('kimliği çözülemeyen nesne sessizce "[object Object]" yazmaz, hata verir', () => {
+        expect(() => mappingUniqueCode({ ...girdiMap, settingsId: {} })).toThrow();
+    });
+
+    it('kimliksiz biçimler bugünkü gibi: undefined / null / boş dize anahtarı değiştirmez', () => {
+        const eski = legacyMapping(girdiMap);
+        for (const bos of [undefined, null, '', '  ']) {
+            expect(mappingUniqueCode({ ...girdiMap, settingsId: bos })).toBe(eski);
+        }
+    });
+});
+
+// UC-5095 (INC-5082 B2): boş dize combination. Eski şema formülü atlamaz (`u-p--amazon`), dinleyici ise atlar.
+// Yardımcı ŞEMAYI izler (alan sırası ve boş-dize davranışı aynı); dinleyiciye geçiş bu satırı bilerek görmeli.
+describe('priceUniqueCode boş dize combination (UC-5095, B2)', () => {
+    const girdi = { user: U, product: P, combination: '', integrationName: 'amazon' };
+
+    it('kimliksiz: şema formülüyle birebir aynı (boş combination atlanmaz)', () => {
+        expect(priceUniqueCode(girdi)).toBe(legacyPrice(girdi));
+        expect(priceUniqueCode(girdi)).toBe(`${U}-${P}--amazon`);
+    });
+
+    it('kimliksiz: dinleyici formülünden FARKLIDIR (bilinen, eskiden var olan ayrım)', () => {
+        expect(priceUniqueCode(girdi)).not.toBe(legacyListenerPrice(girdi));
+    });
+
+    it('kimlikli: şema anahtarının sonuna eklenir, alan sırası korunur', () => {
+        expect(priceUniqueCode({ ...girdi, settingsId: S })).toBe(`${U}-${P}--amazon-${S}`);
+    });
+
+    it('alan sırası: combination ile integrationName yer değiştirirse anahtar değişir', () => {
+        const yerDegisik = createUniqueCode({ user: U, product: P, integrationName: 'amazon', combination: '' });
+        expect(priceUniqueCode(girdi)).not.toBe(yerDegisik);
     });
 });
