@@ -34,6 +34,7 @@ exports.OPTIONAL_INTEGRATION_COMMANDS = [
     'approveReturn', // İade onaylama (marketplace)
     'rejectReturn', // İade reddetme (marketplace)
     'getOrderById', // Sipariş detayı getirme (marketplace)
+    'fetchFbaStocks', // Amazon FBA stoğunu salt okunur okuma (UC-4818; yalnız Amazon)
 ];
 /**
  * Bir komutun opsiyonel olup olmadığını kontrol eder

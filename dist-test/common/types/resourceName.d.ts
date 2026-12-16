@@ -19,6 +19,7 @@ export declare enum ResourceName {
     TSoft = "T-Soft",
     Ticimax = "Ticimax",
     Pazarama = "Pazarama",
+    Koctas = "Koctas",
     PttAvm = "PttAvm",
     Ebay = "Ebay",
     Etsy = "Etsy",

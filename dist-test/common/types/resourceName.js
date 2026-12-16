@@ -23,6 +23,7 @@ var ResourceName;
     ResourceName["TSoft"] = "T-Soft";
     ResourceName["Ticimax"] = "Ticimax";
     ResourceName["Pazarama"] = "Pazarama";
+    ResourceName["Koctas"] = "Koctas";
     ResourceName["PttAvm"] = "PttAvm";
     ResourceName["Ebay"] = "Ebay";
     ResourceName["Etsy"] = "Etsy";

@@ -51,6 +51,7 @@ export * from './user-sessions-revoked-event';
 export * from './product-cost-updated-event';
 export * from './order-product-cost-assigned-event';
 export * from './marketplace-settlements-fetched-event';
+export * from './fba-stock-reported-event';
 export * from './entity-version-updated-event';
 export * from './entity-version-bulk-updated-event';
 export * from './sync-requested-event';
