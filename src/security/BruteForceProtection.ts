@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { RedisClientType } from 'redis';
 import { logger } from '../services/logger.service';
+import { getServiceSecurityLogger } from '../security-logger/SecurityLogger';
+import { SecurityEventType } from '../security-logger/SecurityEventTypes';
 
 export interface BruteForceConfig {
     maxAttempts?: number;
@@ -79,6 +81,18 @@ export class BruteForceProtection {
     }
 
     /**
+     * Güvenlik olayı yazımı karar akışını asla etkilemez: hata yutulur, yalnız loglanır.
+     * (UC-4847-F1 B3: eşik aşımında yazım hatası fail-open `allowed: true` döndürmemeli.)
+     */
+    private emitSecurityEvent(write: () => unknown): void {
+        try {
+            write();
+        } catch (error) {
+            logger.error('Security event write failed:', error);
+        }
+    }
+
+    /**
      * Record a failed attempt
      */
     async recordFailedAttempt(ip: string): Promise<BruteForceResult> {
@@ -119,22 +133,35 @@ export class BruteForceProtection {
                     attempts,
                     blockDuration: this.config.blockDurationMs
                 });
-
-                return {
+                // UC-4847-F1 (B3): karar ÖNCE hesaplanır; olay yazımı kendi try'ında ve karardan sonradır.
+                const blockedResult: BruteForceResult = {
                     allowed: false,
                     attemptsRemaining: 0,
                     timeUntilReset: this.config.blockDurationMs,
                     isBlocked: true,
                     blockExpiresAt: new Date(Date.now() + this.config.blockDurationMs)
                 };
+                // UC-4847: kalıcı güvenlik olayı (IP maskeli özetle)
+                this.emitSecurityEvent(() =>
+                    getServiceSecurityLogger().logBruteForceAttempt(ip, '', attempts, true, this.config.blockDurationMs)
+                );
+                return blockedResult;
             }
 
-            return {
+            const allowedResult: BruteForceResult = {
                 allowed: true,
                 attemptsRemaining: this.config.maxAttempts - attempts,
                 timeUntilReset: this.config.windowMs,
                 isBlocked: false
             };
+            // UC-4847: her başarısız giriş kalıcı güvenlik olayıdır
+            this.emitSecurityEvent(() =>
+                getServiceSecurityLogger().logSecurityEvent(SecurityEventType.AUTHENTICATION_FAILED, 'Failed login attempt', {
+                    ipAddress: ip,
+                    attemptCount: attempts
+                })
+            );
+            return allowedResult;
 
         } catch (error) {
             logger.error('Record failed attempt error:', error);

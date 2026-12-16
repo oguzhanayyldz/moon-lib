@@ -44,6 +44,8 @@ const bad_request_error_1 = require("../common/errors/bad-request-error");
 const logSafety_util_1 = require("../utils/logSafety.util");
 const jwt = __importStar(require("jsonwebtoken"));
 const crypto_1 = require("crypto");
+const SecurityLogger_1 = require("../security-logger/SecurityLogger");
+const SecurityEventTypes_1 = require("../security-logger/SecurityEventTypes");
 /**
  * Kimlikli kullanıcı limiti varsayılanı: kullanıcı + uç başına 15 dk'da 1500 istek (UC-970).
  * Eski tek limit (servise göre 50–300) panel yoklamaları ve socket olaylarıyla tetiklenen
@@ -69,6 +71,7 @@ class MicroserviceSecurityService {
      * @param redisClient Redis client instance (her mikroservisin kendi redis bağlantısı)
      */
     constructor(config, redisClient) {
+        this.securityLogger = (0, SecurityLogger_1.createSecurityLogger)((config === null || config === void 0 ? void 0 : config.serviceName) || 'default');
         // Default değerleri içeren temel konfigürasyon
         const defaultConfig = {
             serviceName: 'default',
@@ -203,7 +206,16 @@ class MicroserviceSecurityService {
     getRateLimitMiddleware() {
         return this.rateLimiter.middleware();
     }
-    rejectIfNoSQLInput(value, source) {
+    requestContext(req) {
+        var _a;
+        return {
+            endpoint: req.originalUrl || req.url,
+            httpMethod: req.method,
+            ipAddress: req.ip,
+            userId: (_a = req.currentUser) === null || _a === void 0 ? void 0 : _a.id
+        };
+    }
+    rejectIfNoSQLInput(value, source, req) {
         const verdict = this.validator.inspectNoSQLInput(value);
         if (verdict === 'too_deep') {
             // UC-1229 D1: derin gövde saldırı değil, boyut/şekil sorunu; şekil loglanmaz (derin nesne maskelemeyi de zorlar)
@@ -212,6 +224,8 @@ class MicroserviceSecurityService {
         }
         if (verdict === 'injection') {
             index_1.logger.warn('NoSQL injection tespit edildi - istek reddedildi', { source, shape: (0, logSafety_util_1.maskSensitiveValues)(value) });
+            // UC-4847: kalıcı güvenlik olayı; girdinin yalnız maskeli şekli yazılır
+            this.securityLogger.logSecurityEvent(SecurityEventTypes_1.SecurityEventType.NOSQL_INJECTION_ATTEMPT, 'NoSQL injection attempt rejected', Object.assign(Object.assign({}, (req ? this.requestContext(req) : {})), { securityReason: `nosql_operator_in_${source}`, additionalData: { shape: (0, logSafety_util_1.maskSensitiveValues)(value) } }));
             throw new bad_request_error_1.BadRequestError('Güvenlik ihlali: Potansiyel NoSQL injection tespit edildi');
         }
     }
@@ -229,19 +243,19 @@ class MicroserviceSecurityService {
                 // Request body'sini kontrol et
                 if (req.body && this.validator) {
                     // Önemli: Tehlikeli operatörler içeren istekleri reddet
-                    this.rejectIfNoSQLInput(req.body, 'body');
+                    this.rejectIfNoSQLInput(req.body, 'body', req);
                     req.body = this.validator.sanitizeInput(req.body);
                 }
                 // URL parametrelerini kontrol et
                 if (req.params && this.validator) {
                     // Önemli: Tehlikeli operatörler içeren istekleri reddet
-                    this.rejectIfNoSQLInput(req.params, 'params');
+                    this.rejectIfNoSQLInput(req.params, 'params', req);
                     req.params = this.validator.sanitizeInput(req.params);
                 }
                 // Query parametrelerini kontrol et
                 if (req.query && this.validator) {
                     // Önemli: Tehlikeli operatörler içeren istekleri reddet
-                    this.rejectIfNoSQLInput(req.query, 'query');
+                    this.rejectIfNoSQLInput(req.query, 'query', req);
                     req.query = this.validator.sanitizeInput(req.query);
                 }
                 next();
@@ -347,6 +361,8 @@ class MicroserviceSecurityService {
             // Header'lar dizi veya string olabilir, tek bir değer beklendiğinden ilk değeri alıyoruz
             const csrfToken = Array.isArray(token) ? token[0] : token;
             if (!csrfToken) {
+                // UC-4847: kalıcı güvenlik olayı
+                this.securityLogger.logSecurityEvent(SecurityEventTypes_1.SecurityEventType.CSRF_TOKEN_MISSING, 'CSRF token missing', this.requestContext(req));
                 return res.status(403).json({
                     errors: [{ message: 'CSRF token eksik' }]
                 });
@@ -363,6 +379,9 @@ class MicroserviceSecurityService {
                 // Hata mesajını güvenli şekilde erişme
                 const errorMessage = err instanceof Error ? err.message : 'Bilinmeyen hata';
                 index_1.logger.warn(`CSRF token doğrulama hatası: ${errorMessage}`);
+                // UC-4847: kalıcı güvenlik olayı; token değeri yazılmaz
+                const expired = err instanceof jwt.TokenExpiredError;
+                this.securityLogger.logSecurityEvent(expired ? SecurityEventTypes_1.SecurityEventType.CSRF_TOKEN_EXPIRED : SecurityEventTypes_1.SecurityEventType.CSRF_TOKEN_INVALID, expired ? 'CSRF token expired' : 'CSRF token invalid', this.requestContext(req));
                 return res.status(403).json({
                     errors: [{ message: 'Geçersiz veya süresi dolmuş CSRF token' }]
                 });
