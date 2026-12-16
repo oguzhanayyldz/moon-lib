@@ -14,6 +14,7 @@ export enum ResourceName {
     HepsiJet = "HepsiJet",
     Mng = "Mng",
     Surat = "Surat",
+    PttCargo = "PttKargo",
     Ikas = "Ikas",
     IdeaSoft = "IdeaSoft",
     TSoft = "T-Soft",

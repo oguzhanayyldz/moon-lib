@@ -166,6 +166,10 @@ export interface OrderUpdated {
     fulfillmentConfirmedAt?: Date;
     /** UC-4931: onaylayan kişinin kullanıcı kimliği (alt kullanıcıda kendi kimliği) */
     fulfillmentConfirmedBy?: string;
+    /** UC-4842: bkz. `OrderCreated.settingsId`; yük taşımıyorsa kopya eskiyi korur */
+    settingsId?: string;
+    /** UC-4842: bkz. `OrderCreated.keySettingsId`; yük taşımıyorsa kopya eskiyi korur */
+    keySettingsId?: string;
     currency?: CurrencyCode;
     uniqueCode?: string | null;
     deleted?: boolean;
