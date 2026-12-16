@@ -1054,3 +1054,22 @@ describe('redactPersonalDataPatterns — linear time on hostile input (UC-2275)'
         expect(performance.now() - started).toBeLessThan(LINEAR_BUDGET_MS);
     });
 });
+
+describe('PTT Kargo kabulEkle2 gövdesi (UC-4934 B2)', () => {
+    const xml =
+        '<kabulEkle2><dongu><aliciAdi>Ayşe Yılmaz</aliciAdi><aliciTel>5321234567</aliciTel><aliciSms>5321234567</aliciSms>' +
+        '<gonderici_adi>Mehmet</gonderici_adi><gonderici_soyadi>Demir</gonderici_soyadi><barkodNo>PB123</barkodNo></dongu>' +
+        '<kullanici>pttuser</kullanici><musteriId>9876543210</musteriId><sifre>gizliSifre</sifre></kabulEkle2>';
+
+    it('alıcı/gönderen kimliği ve musteriId maskelenir', () => {
+        const out = redactPersonalDataText(redactSensitiveText(xml));
+        for (const leak of ['Ayşe', 'Yılmaz', '5321234567', 'Mehmet', 'Demir', '9876543210', 'gizliSifre']) {
+            expect(out).not.toContain(leak);
+        }
+        expect(out).toContain('PB123');
+    });
+
+    it.each(['musteriId'])('%s hassas alan adıdır', (name) => {
+        expect(isSensitiveFieldName(name)).toBe(true);
+    });
+});

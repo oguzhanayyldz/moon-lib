@@ -46,6 +46,7 @@ export class IntegrationRouter {
         [ResourceName.HepsiJet]: IntegrationType.Cargo,
         [ResourceName.Mng]: IntegrationType.Cargo,
         [ResourceName.Surat]: IntegrationType.Cargo,
+        [ResourceName.PttCargo]: IntegrationType.Cargo,
     };
 
     /**

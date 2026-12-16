@@ -320,7 +320,9 @@ const SENSITIVE_NAME_PARTS = [
 // Matched only as the whole normalized name: too short or too common to be searched inside other names.
 // The login names are half of a username/password pair (Aras, Yurtiçi, Paraşüt, Mikro, Sürat).
 const SENSITIVE_NAMES = new Set([
-    'pass', 'auth', 'xauth', 'username', 'wsusername', 'kullaniciadi', 'kullanicikodu', 'firmakodu', 'customercode'
+    'pass', 'auth', 'xauth', 'username', 'wsusername', 'kullaniciadi', 'kullanicikodu', 'firmakodu', 'customercode',
+    // PTT Kargo kabulEkle2 giriş çifti (UC-4934 B2): `musteriId` (`kullanici` EKLENMEDİ: mevcut test «Kullanıcı: ali» etiketini görünür bekliyor)
+    'musteriid'
 ]);
 // Non-secret fields that contain a part above, measured on the integrations' payloads: product SEO
 // text (`metaKeywords`, `SeoKeywords`), the cargo tracking key, pagination cursors (Trendyol
@@ -484,7 +486,9 @@ const PERSONAL_NAME_PARTS = [
     'firstname', 'lastname', 'fullname', 'surname', 'contactname', 'customername', 'receivername', 'recipientname',
     'address', 'adres', 'phone', 'telefon', 'gsm', 'email', 'mail', 'identitynumber', 'identityno', 'tckimlik',
     'tcnumber', 'tckn', 'taxnumber', 'taxid', 'vergino', 'vergikimlik',
-    'buyername', 'customerusername', 'recipientperson', 'receivercustname', 'customerip'
+    'buyername', 'customerusername', 'recipientperson', 'receivercustname', 'customerip',
+    // PTT Kargo kabulEkle2 (UC-4934 B2): alıcı adı/telefonu/SMS, gönderen adı/soyadı
+    'aliciadi', 'alicitel', 'alicisms', 'gondericiadi', 'gondericisoyadi'
 ];
 
 /**
