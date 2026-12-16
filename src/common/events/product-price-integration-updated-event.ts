@@ -10,6 +10,8 @@ export interface ProductPriceIntegrationUpdatedEvent {
         data: ProductPriceIntegrationUpdated[];
         source?: ResourceName;
         integrationName?: ResourceName;
+        /** UC-5082: fiyatın hedeflendiği (olay düzeyi, `integrationName` ile aynı düzey) mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa birincil/bilinmiyor; alanı bilmeyen yayıncı ve tüketici bugünkü gibi çalışır */
+        settingsId?: string;
         updateConfiguration?: PriceUpdateSettings;
         timestamp?: Date;
         partIndex?: number;     // Part sırası (1-based) — part-based akış için

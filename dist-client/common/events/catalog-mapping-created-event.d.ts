@@ -8,6 +8,8 @@ export interface CatalogMappingCreatedEventData {
     product: string;
     combination?: string;
     integrationName: ResourceName;
+    /** UC-5082: eşleşmenin ait olduğu (kalem düzeyi; ek mağazada dolu, birincilde boş) mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa birincil/bilinmiyor; alanı bilmeyen yayıncı ve tüketici bugünkü gibi çalışır */
+    settingsId?: string;
     integrationData: {
         id: string;
         status: IntegrationStatus;
