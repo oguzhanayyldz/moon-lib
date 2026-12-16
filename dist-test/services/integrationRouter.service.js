@@ -82,5 +82,6 @@ IntegrationRouter.PLATFORM_TYPE_MAP = {
     [resourceName_1.ResourceName.HepsiJet]: integration_type_1.IntegrationType.Cargo,
     [resourceName_1.ResourceName.Mng]: integration_type_1.IntegrationType.Cargo,
     [resourceName_1.ResourceName.Surat]: integration_type_1.IntegrationType.Cargo,
+    [resourceName_1.ResourceName.PttCargo]: integration_type_1.IntegrationType.Cargo,
 };
 //# sourceMappingURL=integrationRouter.service.js.map
