@@ -19,6 +19,7 @@ __exportStar(require("./middlewares/"), exports);
 __exportStar(require("./events/"), exports);
 __exportStar(require("./types/"), exports);
 __exportStar(require("./methods/core"), exports);
+__exportStar(require("./methods/storeUniqueCode"), exports);
 __exportStar(require("./methods/validator"), exports);
 __exportStar(require("./interfaces/"), exports);
 __exportStar(require("./core/"), exports);

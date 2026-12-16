@@ -67,6 +67,8 @@ export interface ProductPreMatchUpdatedEvent {
     data: {
         userId: string;
         source: ResourceName;
+        /** UC-5082: ön eşleşmenin okunduğu (olay düzeyi: tüm kalemler aynı bağlantıdan) mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa birincil/bilinmiyor; alanı bilmeyen yayıncı ve tüketici bugünkü gibi çalışır */
+        settingsId?: string;
         observedAt: string;
         trigger: ProductPreMatchTrigger;
         items: ProductPreMatchItem[];

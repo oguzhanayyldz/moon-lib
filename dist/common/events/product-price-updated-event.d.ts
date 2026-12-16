@@ -7,6 +7,8 @@ export interface ProductPriceUpdatedEvent {
         userId: string;
         list: ProductPriceUpdated[];
         integrationName?: ResourceName;
+        /** UC-5082: olay düzeyinde fiyatın ait olduğu (kalemde de verilirse kalem önceliklidir) mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa birincil/bilinmiyor; alanı bilmeyen yayıncı ve tüketici bugünkü gibi çalışır */
+        settingsId?: string;
     };
 }
 export interface ProductPriceUpdated {
@@ -29,6 +31,8 @@ export interface ProductPriceUpdated {
     version: number;
     source: ResourceName;
     integrationName?: ResourceName;
+    /** UC-5082: kalem düzeyinde fiyatın ait olduğu (`Price` kaydı mağaza başına; ek mağazada dolu, birincilde boş) mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa birincil/bilinmiyor; alanı bilmeyen yayıncı ve tüketici bugünkü gibi çalışır */
+    settingsId?: string;
     sourceTimestamp: Date;
     updateRequestId?: string;
 }

@@ -57,6 +57,8 @@ export interface ProductIntegrationSyncedEvent {
         timestamp: Date;
         preserveExistingProducts?: boolean;
         dontDeleteExistingProducts?: boolean;
+        /** UC-5082: listenin çekildiği (olay düzeyi: tüm ürünler aynı bağlantıdan gelir) mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa birincil/bilinmiyor; alanı bilmeyen yayıncı ve tüketici bugünkü gibi çalışır */
+        settingsId?: string;
     };
 }
 //# sourceMappingURL=product-integration-synced-event.d.ts.map

@@ -236,5 +236,10 @@ export interface UserIntegrationSettingsData {
      * UC-4846: kullanıcı başına platformda tek birincil bağlantı. Yoksa (eski kayıt/eski yayıncı) birincil sayılır.
      */
     isPrimary?: boolean;
+    /**
+     * UC-5082: bağlantının para birimi (ISO 4217, örn. `EUR`). Fiyat geçmişi satırı sabit TRY yerine bunu okur.
+     * Opsiyonel ve eklemeli; yoksa kopya mevcut değerini korur, tüketici eski davranışa (TRY) düşer.
+     */
+    currency?: string;
 }
 //# sourceMappingURL=user-integration-settings-event.d.ts.map

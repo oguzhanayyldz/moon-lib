@@ -9,6 +9,8 @@ export interface ProductStockIntegrationUpdatedEvent {
         userId: string;
         data: ProductStockIntegrationUpdated[];
         source?: ResourceName;
+        /** UC-5082: stokun hedeflendiği (olay düzeyi) mağaza bağlantısı (`UserIntegrationSettings` kimliği). Boşsa birincil/bilinmiyor; alanı bilmeyen yayıncı ve tüketici bugünkü gibi çalışır */
+        settingsId?: string;
         updateConfiguration?: StockUpdateSettings;
         timestamp?: Date;
     }
