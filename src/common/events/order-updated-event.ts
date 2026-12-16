@@ -162,6 +162,10 @@ export interface OrderUpdated {
     returnedAt?: Date;
     /** UC-4809: siparişi kim gönderiyor (bkz. `OrderCreated.fulfilledBy`); yük taşımıyorsa kopya eskiyi korur */
     fulfilledBy?: FulfilledBy;
+    /** UC-4931: `unknown` siparişte kullanıcı «ben gönderiyorum» dediği an (bkz. `OrderCreated.fulfillmentConfirmedAt`) */
+    fulfillmentConfirmedAt?: Date;
+    /** UC-4931: onaylayan kişinin kullanıcı kimliği (alt kullanıcıda kendi kimliği) */
+    fulfillmentConfirmedBy?: string;
     currency?: CurrencyCode;
     uniqueCode?: string | null;
     deleted?: boolean;
