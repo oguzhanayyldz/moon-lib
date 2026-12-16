@@ -162,6 +162,7 @@ export * from './events/publishers/productPriceUpdated.publisher';
 export * from './events/publishers/productCostUpdated.publisher';
 export * from './events/publishers/orderProductCostAssigned.publisher';
 export * from './events/publishers/marketplaceSettlementsFetched.publisher';
+export * from './events/publishers/fbaStockReported.publisher';
 export * from './events/publishers/productStockIntegrationUpdated.publisher';
 export * from './events/publishers/productImageIntegrationUpdated.publisher';
 export * from './events/publishers/catalogMappingCreated.publisher';

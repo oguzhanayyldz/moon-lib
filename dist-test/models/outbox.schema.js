@@ -92,6 +92,7 @@ function getEventPriority(eventType) {
         // Priority 4: Integration Data
         [common_1.Subjects.ProductPriceIntegrationUpdated]: 4,
         [common_1.Subjects.ProductStockIntegrationUpdated]: 4,
+        [common_1.Subjects.FbaStockReported]: 4,
         [common_1.Subjects.ProductImageIntegrationUpdated]: 4,
         [common_1.Subjects.ProductIntegrationCreated]: 4,
         [common_1.Subjects.ProductIntegrationSynced]: 4,
