@@ -1,7 +1,7 @@
 import { logger } from "../services/logger.service";
 import { ClientSession } from 'mongoose';
 import { Request } from 'express';
-import { writeVersionEventToOutbox } from './versionEventOutbox.util';
+import { writeVersionEventToOutbox, resolveParentEntity } from './versionEventOutbox.util';
 
 /**
  * Enhanced Optimistic Locking Utility
@@ -336,7 +336,9 @@ export class OptimisticLockingUtil {
             metadata: {
                 modelName: Model.modelName,
                 source
-            }
+            },
+            // UC-3922: post('save') kancasıyla AYNI kural (alt varlıkta üst varlık; tombstone/alt EVU elemesi sync'te buna bakar)
+            parentEntity: resolveParentEntity(versionTrackingConfig, doc)
         }, session);
         return true;
     }
