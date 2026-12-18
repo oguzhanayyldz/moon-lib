@@ -63,6 +63,9 @@ export interface CommonInvoiceExport {
         shippingRefundAmount?: number;
         total: number;
         currency: CurrencyCode;
+        exchangeRate?: number;
+        exchangeRateSource?: string;
+        exchangeRateDate?: Date;
     };
     issueDate: Date;
     dueDate?: Date;

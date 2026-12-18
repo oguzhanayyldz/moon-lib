@@ -91,6 +91,10 @@ export interface CommonInvoiceExport {
     shippingRefundAmount?: number;  // Kargodan iade edilen tutar (kısmi iptal) — fatura satırı max(0, shippingTotal - shippingRefundAmount) yazmalı
     total: number;                  // Genel toplam (KDV dahil)
     currency: CurrencyCode;         // Para birimi
+    // Döviz kuru (UC-5236) — yalnız TRY dışı faturada dolu; TRY'de ve kur bulunamadığında BOŞ (1 varsayılmaz).
+    exchangeRate?: number;          // 1 birim döviz = exchangeRate TRY (TCMB döviz alış kuru)
+    exchangeRateSource?: string;    // Kurun kaynağı: 'TCMB_FATURA_TARIHI' (fatura düzenleme tarihli) | 'SIPARIS_FXRATE' (siparişteki fxRateToBase yedeği)
+    exchangeRateDate?: Date;        // Kurun geçerli olduğu TCMB günü
   };
 
   // Tarih bilgileri
