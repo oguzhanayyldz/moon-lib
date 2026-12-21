@@ -57,6 +57,11 @@ export declare class ExcelGeneratorService {
         exampleRows?: any[];
     }[]): Promise<Buffer>;
     /**
+     * Helper: 255 karakteri aşan satır içi listeyi gizli sayfa başvurusuna çevirir.
+     * Excel böyle bir dosyayı bozuk sayıp açılır listeyi siler.
+     */
+    private static resolveListFormulae;
+    /**
      * Helper: Convert column index to Excel letter (supports 26+ columns)
      * Example: 0 -> A, 25 -> Z, 26 -> AA, 27 -> AB
      */

@@ -44,6 +44,9 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ExcelGeneratorService = void 0;
 const ExcelJS = __importStar(require("exceljs"));
+/** Excel'in satır içi açılır liste metni sınırı (virgüller dahil) */
+const MAX_INLINE_LIST_LENGTH = 255;
+const LIST_SHEET_NAME = '_ListValues';
 class ExcelGeneratorService {
     /**
      * Generate Excel file from data array
@@ -116,6 +119,8 @@ class ExcelGeneratorService {
             const workbook = new ExcelJS.Workbook();
             workbook.creator = 'Moon Project';
             workbook.created = new Date();
+            // Sınırı aşan listeler: satır içi metin → başvuru adresi (aynı liste tek sütun)
+            const longLists = new Map();
             for (const sheetData of sheets) {
                 const { name, data, columns, options = {} } = sheetData;
                 const { applyHeaderStyle = true, freezeHeader = true } = options;
@@ -164,6 +169,7 @@ class ExcelGeneratorService {
                 // Apply column validations (dropdown lists) and read-only protection
                 columns.forEach((col, colIndex) => {
                     const columnLetter = this.columnIndexToLetter(colIndex); // A, B, C, ... AA, AB, ...
+                    const formulae = col.validation && this.resolveListFormulae(col.validation, longLists);
                     const startRow = 2; // Data starts at row 2 (row 1 is header)
                     const endRow = data.length + 1; // Last data row
                     // Apply to all data cells in this column (including future rows)
@@ -178,7 +184,7 @@ class ExcelGeneratorService {
                             cell.dataValidation = {
                                 type: col.validation.type,
                                 allowBlank: col.validation.allowBlank !== false,
-                                formulae: col.validation.formulae || [],
+                                formulae: formulae || [],
                                 showErrorMessage: col.validation.showErrorMessage !== false,
                                 errorStyle: col.validation.errorStyle || 'stop', // Default to 'stop' to prevent manual input
                                 errorTitle: col.validation.errorTitle || 'Invalid Value',
@@ -248,6 +254,15 @@ class ExcelGeneratorService {
                     worksheet.views = [{ state: 'frozen', ySplit: 1 }];
                 }
             }
+            // Veri sayfalarından SONRA eklenir: sayfa sırasıyla okuyanlar etkilenmez
+            if (longLists.size > 0) {
+                const listSheet = workbook.addWorksheet(LIST_SHEET_NAME, { state: 'veryHidden' });
+                Array.from(longLists.keys()).forEach((list, colIndex) => {
+                    list.split(',').forEach((item, rowIndex) => {
+                        listSheet.getCell(rowIndex + 1, colIndex + 1).value = item;
+                    });
+                });
+            }
             return yield workbook.xlsx.writeBuffer();
         });
     }
@@ -267,6 +282,25 @@ class ExcelGeneratorService {
             }));
             return this.generateMultiSheet(sheets);
         });
+    }
+    /**
+     * Helper: 255 karakteri aşan satır içi listeyi gizli sayfa başvurusuna çevirir.
+     * Excel böyle bir dosyayı bozuk sayıp açılır listeyi siler.
+     */
+    static resolveListFormulae(validation, longLists) {
+        var _a;
+        const inline = (_a = validation.formulae) === null || _a === void 0 ? void 0 : _a[0];
+        if (validation.type !== 'list' || !(inline === null || inline === void 0 ? void 0 : inline.startsWith('"')) || inline.length - 2 <= MAX_INLINE_LIST_LENGTH) {
+            return validation.formulae;
+        }
+        const list = inline.slice(1, -1);
+        let reference = longLists.get(list);
+        if (!reference) {
+            const column = this.columnIndexToLetter(longLists.size);
+            reference = `${LIST_SHEET_NAME}!$${column}$1:$${column}$${list.split(',').length}`;
+            longLists.set(list, reference);
+        }
+        return [reference];
     }
     /**
      * Helper: Convert column index to Excel letter (supports 26+ columns)
